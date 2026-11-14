@@ -1191,6 +1191,12 @@ errors and no warnings.
     - Hard limits for every type: nothing outside the game folder and Upshift's folder; never games with anti-cheat; never NVIDIA's own or modified files (names like nvngx_dlss*.dll, amdxcffx64.dll, dlssg_for_sm86, and any copied DLL signed by NVIDIA are refused): those are user-supplied.
     - To suggest one: the repo's "Suggest an upscaler" issue form.
 
+- **1.7.0 released (2026-11-14)** at the user's "push it live and upload to github", from test.4's code plus the changelog (tag v1.7.0,
+  main = d0d7309, fast-forwarded from 1f8aa91; `feature/1.4` pushed too, same commit). Workflow passed; normal release, Latest, with Setup (SHA-256 a2a1cd4e…), portable zip
+  (8ac2bdb6…), full + delta nupkg and releases.win.json.
+  main's catalog.v2.json now has the 1.7 changes (FidelityFX 2.4 sources incl. Vulkan, `officialDlss5`, `addons` anr, `requireDigest`);
+  1.3–1.6 copies read it too and ignore what they don't know. store.json is on main now (read by 1.7+ only).
+
 ## Next
 
 1. **DLSS 5 follow-ups:**
