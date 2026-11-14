@@ -197,7 +197,7 @@ public sealed class OptiScalerOptionsView : UserControl
         // ---- Everything else goes under the page's "More options" ----
         var more = new StackPanel { Spacing = 14 };
         more.Children.Add(FpsCounterSection(card, ini));
-        if (AppServices.Catalog.Addons.Any(a => a.Id == OptiPatcher.ComponentId)) more.Children.Add(OptiPatcherSection(card, manifest));
+        if (LibraryViewModel.OptiPatcherOffered) more.Children.Add(OptiPatcherSection(card, manifest));
 
         // ---- DLSS model (NVIDIA RTX only) ----
         if (OptiScalerOptions.IsNvidiaRtx(gpu))
@@ -647,13 +647,14 @@ public sealed class OptiScalerOptionsView : UserControl
     private FrameworkElement OptiPatcherSection(GameCardViewModel card, InstallManifest manifest)
     {
         var installed = OptiPatcher.InstalledPath(manifest);
-        var toggle = new ToggleSwitch { Header = "OptiPatcher", IsOn = installed is not null };
+        var isIn = LibraryViewModel.HasOptiPatcherIn(card, manifest);
+        var toggle = new ToggleSwitch { Header = "OptiPatcher", IsOn = isIn };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(toggle, "OptiPatcher");
         toggle.Toggled += async (_, _) =>
         {
-            if (_building || Library is null || toggle.IsOn == (installed is not null)) return;
+            if (_building || Library is null || toggle.IsOn == isIn) return;
             if (AppServices.PretendGpu is not null) { await Save(card, Array.Empty<IniSetting>()); return; }
-            var result = toggle.IsOn ? await Library.AddOptiPatcherAsync(card) : await Library.RemoveOptiPatcherAsync(card, installed!);
+            var result = toggle.IsOn ? await Library.AddOptiPatcherAsync(card) : await Library.RemoveOptiPatcherAsync(card, installed);
             if (result is not { Success: true } && ShowDialog is not null)
             {
                 await ShowDialog(new ContentDialog

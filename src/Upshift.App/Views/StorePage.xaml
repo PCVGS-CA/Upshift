@@ -13,7 +13,7 @@
         <StackPanel Spacing="4">
             <TextBlock Text="Upscaler Store" FontSize="26" FontWeight="SemiBold" />
             <TextBlock Foreground="{StaticResource SubtleTextBrush}" TextWrapping="Wrap"
-                       Text="Upscalers, forks and test projects. What Upshift installs comes from the author's own GitHub release, checked, and comes out again exactly." />
+                       Text="Upscalers, forks, test projects and driver features for every graphics card. What Upshift installs comes from the author's own GitHub release, checked, and comes out again exactly." />
         </StackPanel>
 
         <!-- Filters -->
@@ -51,8 +51,7 @@
             <ScrollViewer>
                 <StackPanel Spacing="8">
                     <TextBlock x:Name="CountText" Foreground="{StaticResource SubtleTextBrush}" />
-                    <GridView x:Name="Cards" SelectionMode="Single" IsItemClickEnabled="True" ItemClick="Card_Click"
-                              AutomationProperties.Name="Store entries" />
+                    <StackPanel x:Name="Cards" Spacing="6" AutomationProperties.Name="Store entries" />
                 </StackPanel>
             </ScrollViewer>
             <Border Grid.Column="1" CornerRadius="8" Padding="18" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"

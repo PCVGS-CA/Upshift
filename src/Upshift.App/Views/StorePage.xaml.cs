@@ -13,8 +13,8 @@ using Windows.Storage.Pickers;
 namespace Upshift.App.Views;
 
 /// <summary>
-/// The Upscaler Store: cards from store.json (name, one line, status, GPU/API tags, type), filtered by "Works on my PC" (the
-/// detected card), status, type and a search; the detail panel shows the description, notes, licence and link, and "Add to a
+/// The Upscaler Store: cards from store.json (name, one line, status, GPU/API tags, type) in three sections (Managed by Upshift,
+/// Driver features, Other projects), filtered by "Works on my PC" (the detected card), status, type and a search; the detail panel shows the description, notes, licence and link, and "Add to a
 /// game" with only the games it can work in. Built-in entries open Upshift's own page; link-only entries only open the project.
 /// </summary>
 public sealed partial class StorePage : Page
@@ -48,8 +48,18 @@ public sealed partial class StorePage : Page
     {
         if (Cards is null) return;
         var list = Visible().ToList();
-        Cards.Items.Clear();
-        foreach (var entry in list) Cards.Items.Add(CardFor(entry));
+        Cards.Children.Clear();
+        foreach (var section in StoreTypes.Sections)
+        {
+            var inSection = list.Where(e => StoreTypes.SectionOf(e) == section).ToList();
+            if (inSection.Count == 0) continue;
+            Cards.Children.Add(new TextBlock { Text = section, FontSize = 18, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 10, 0, 0) });
+            var grid = new GridView { SelectionMode = ListViewSelectionMode.None, IsItemClickEnabled = true };
+            AutomationProperties.SetName(grid, section);
+            grid.ItemClick += Card_Click;
+            foreach (var entry in inSection) grid.Items.Add(CardFor(entry));
+            Cards.Children.Add(grid);
+        }
         var all = StoreService.Store.Entries.Count;
         CountText.Text = list.Count == all ? $"{all} entries" : $"{list.Count} of {all} entries"
                          + (FitsSwitch.IsOn && list.Count < all ? " (Works on my PC is on)" : "");
@@ -136,21 +146,41 @@ public sealed partial class StorePage : Page
         Detail.Children.Add(new TextBlock { Text = $"Licence: {e.License}", Foreground = Subtle() });
         if (!StoreService.WorksOnThisPc(e)) Detail.Children.Add(new InfoBar { IsOpen = true, IsClosable = false, Severity = InfoBarSeverity.Informational, Message = "Not for the graphics card in this PC." });
 
-        var link = new HyperlinkButton { Content = "Open project page", NavigateUri = new Uri(e.Repo), Padding = new Thickness(0) };
-        AutomationProperties.SetName(link, "Open project page");
+        var linkText = e.Section == StoreTypes.DriverSection ? "Open page" : "Open project page";
+        var link = new HyperlinkButton { Content = linkText, NavigateUri = new Uri(e.Repo), Padding = new Thickness(0) };
+        AutomationProperties.SetName(link, linkText);
         Detail.Children.Add(link);
 
         switch (e.Type)
         {
             case StoreTypes.Builtin:
-                var open = new Button { Content = e.Builtin switch { "helixsr" => "Open HelixSR (Updates page)", "testbuilds" => "Open Settings > OptiScaler", _ => "Open the Library" } };
+                var open = new Button
+                {
+                    Content = e.Builtin switch
+                    {
+                        "helixsr" => "Open HelixSR (Updates page)", "testbuilds" => "Open Settings > OptiScaler", "upscaler-files" => "Open the Updates page",
+                        _ => "Open the Library"
+                    }
+                };
                 AutomationProperties.SetName(open, "Open in Upshift");
-                open.Click += (_, _) => (App.MainAppWindow as MainWindow)?.ShowPage(e.Builtin switch { "helixsr" => "updates", "testbuilds" => "settings", _ => "library" });
+                open.Click += (_, _) => (App.MainAppWindow as MainWindow)?.ShowPage(e.Builtin switch
+                    { "helixsr" or "upscaler-files" => "updates", "testbuilds" => "settings", _ => "library" });
                 Detail.Children.Add(open);
-                if (e.Builtin == "dlss5") Detail.Children.Add(Line("Pick a game, then Upscaling > More options > DLSS 5."));
+                var where = e.Builtin switch
+                {
+                    "dlss5" => "Pick a game, then Upscaling > More options > DLSS 5.",
+                    "optiscaler" => "Pick a game in the Library, then Install OptiScaler (or Select to install it on several games).",
+                    "upscaler-files" => "Per game: Upscaling > Updates for this game. For all games: the DLSS, FidelityFX and XeSS rows on the Updates page.",
+                    "amd-fsr4" => "Pick a DirectX 12 game, then Upscaling > Allow AMD's FSR 4 upgrade.",
+                    "testbuilds" => "Then pick Test build on a game's Upscaling tab.",
+                    _ => null
+                };
+                if (where is not null) Detail.Children.Add(Line(where));
                 break;
             case StoreTypes.LinkOnly:
-                Detail.Children.Add(Line("Upshift doesn't download or install this one."));
+                Detail.Children.Add(Line(e.Section == StoreTypes.DriverSection
+                    ? "A setting in your graphics driver's own app; Upshift doesn't change it."
+                    : "Upshift doesn't download or install this one."));
                 break;
             default:
                 AddToGame(e);

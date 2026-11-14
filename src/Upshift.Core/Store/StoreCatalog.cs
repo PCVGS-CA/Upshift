@@ -130,11 +130,12 @@ public sealed class StoreCatalog
         if (e.Type != StoreTypes.AuthorSetup && e.Setup is not null) p.Add("only author-setup entries have a setup");
         if (e.Type != StoreTypes.UserSupplied && e.UserFile is not null) p.Add("only user-supplied entries have a user file");
         if (e.Type != StoreTypes.Builtin && e.Builtin is not null) p.Add("only builtin entries name a built-in page");
+        if (e.Section is not null && (e.Section != StoreTypes.DriverSection || e.Type != StoreTypes.LinkOnly)) p.Add("only link-only entries have a section, and it can only be \"driver\"");
 
         switch (e.Type)
         {
             case StoreTypes.Builtin:
-                if (!StoreTypes.Builtins.Contains(e.Builtin)) p.Add("a builtin entry must name helixsr, dlss5 or testbuilds");
+                if (!StoreTypes.Builtins.Contains(e.Builtin)) p.Add($"a builtin entry must name one of {string.Join(", ", StoreTypes.Builtins)}");
                 break;
             case StoreTypes.Recipe:
                 if (!GitHubRepo.IsMatch(e.Repo)) p.Add("a recipe downloads only from the author's own GitHub repo (https://github.com/owner/repo)");
@@ -150,7 +151,12 @@ public sealed class StoreCatalog
                     if (!ValidRegex(e.Setup.Asset)) p.Add("the setup's asset isn't a valid pattern");
                     if (string.IsNullOrWhiteSpace(e.Setup.Tag)) p.Add("the setup has no tag");
                     if (!SafeRelative(e.Setup.Run) || !e.Setup.Run.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) p.Add("the setup must run an .exe inside the download");
-                    foreach (var arg in e.Setup.Args) if (!OnlyPlaceholders(arg, "{GameFolder}", "{EntryFolder}")) p.Add($"the argument \"{arg}\" uses an unknown placeholder");
+                    else if (IsScriptHost(e.Setup.Run)) p.Add("a project's own scripts (.bat, .cmd, .ps1…) are never run");
+                    foreach (var arg in e.Setup.Args)
+                    {
+                        if (!OnlyPlaceholders(arg, "{GameFolder}", "{EntryFolder}")) p.Add($"the argument \"{arg}\" uses an unknown placeholder");
+                        if (ScriptExtensions.Any(x => arg.Contains(x, StringComparison.OrdinalIgnoreCase))) p.Add("a project's own scripts (.bat, .cmd, .ps1…) are never run");
+                    }
                 }
                 break;
             case StoreTypes.UserSupplied:
@@ -181,6 +187,8 @@ public sealed class StoreCatalog
                     if (string.IsNullOrWhiteSpace(s.Id) || !downloads.Add(s.Id)) yield return $"{at}: needs a new id";
                     if (!ValidRegex(s.Asset)) yield return $"{at}: the asset isn't a valid pattern";
                     if (string.IsNullOrWhiteSpace(s.Tag)) yield return $"{at}: needs a tag (\"latest\" or a tag)";
+                    if (s.Sha256 is not null && (s.Tag == "latest" || !Regex.IsMatch(s.Sha256, "^[0-9a-fA-F]{64}$")))
+                        yield return $"{at}: a SHA-256 is 64 hex digits, and only for a fixed tag";
                     break;
                 case "extract":
                     if (s.From is null || !downloads.Contains(s.From)) yield return $"{at}: extracts an unknown download";
@@ -188,8 +196,10 @@ public sealed class StoreCatalog
                     break;
                 case "copy":
                     var parts = s.From?.Split(':', 2);
-                    if (parts is not { Length: 2 } || !extracted.Contains(parts[0]) || !SafeRelative(parts[1], allowEmpty: true))
-                        yield return $"{at}: copies from \"downloadId:path\" of an extracted download, without \"..\"";
+                    // An extracted download: any path inside. A download that is one file (an .asi): "id:" alone, that file.
+                    if (parts is not { Length: 2 } || !downloads.Contains(parts[0]) || !SafeRelative(parts[1], allowEmpty: true)
+                        || (!extracted.Contains(parts[0]) && parts[1].Length > 0))
+                        yield return $"{at}: copies from \"downloadId:path\" of an extracted download (or \"downloadId:\" for a one-file download), without \"..\"";
                     else if (IsNeverDownloaded(parts[1])) yield return $"{at}: {Path.GetFileName(parts[1])} is always supplied by the user";
                     if (!UnderRoot(s.To, e.Id, gameOnly: false)) yield return $"{at}: copies only into {{GameFolder}}, {{OptiScalerFolder}} or {{UpshiftData}}\\{e.Id}";
                     else copied.Add(s.To!);
@@ -212,7 +222,8 @@ public sealed class StoreCatalog
                     break;
                 case "requires":
                     if (s.Values is not { Count: > 0 }) yield return $"{at}: lists nothing";
-                    else foreach (var v in s.Values) if (!ValidRequirement(v)) yield return $"{at}: unknown requirement \"{v}\"";
+                    else foreach (var v in s.Values)
+                        if (!ValidRequirement(v)) yield return v.StartsWith("Upshift ") ? $"{at}: needs {v} or newer" : $"{at}: unknown requirement \"{v}\"";
                     break;
                 case "message":
                     if (string.IsNullOrWhiteSpace(s.Text)) yield return $"{at}: has no text";
@@ -222,10 +233,22 @@ public sealed class StoreCatalog
         if (!copied.Any()) yield return "the recipe copies nothing";
     }
 
-    public static bool ValidRequirement(string v) =>
-        v is "OptiScaler from Upshift" or "OptiScaler test build" or "DX12" or "Vulkan" or "DX11"
+    /// <summary>This copy of Upshift's version (Directory.Build.props sets it for every project).</summary>
+    public static Version AppVersion { get; set; } = typeof(StoreCatalog).Assembly.GetName().Version ?? new Version(0, 0);
+
+    private static readonly string[] ScriptExtensions = { ".bat", ".cmd", ".ps1", ".vbs", ".js", ".wsf", ".psm1" };
+    private static readonly string[] ScriptHosts = { "cmd.exe", "powershell.exe", "pwsh.exe", "wscript.exe", "cscript.exe", "mshta.exe", "rundll32.exe", "regsvr32.exe", "reg.exe" };
+    private static bool IsScriptHost(string run) => ScriptHosts.Contains(Path.GetFileName(run), StringComparer.OrdinalIgnoreCase);
+
+    public static bool ValidRequirement(string v)
+    {
+        // "Upshift 1.8": entries for newer versions of the app; an older copy that doesn't know a step leaves the entry out.
+        if (Regex.Match(v, @"^Upshift (\d+)\.(\d+)$") is { Success: true } m)
+            return new Version(int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value)) <= new Version(AppVersion.Major, AppVersion.Minor);
+        return v is "OptiScaler from Upshift" or "OptiScaler test build" or "DX12" or "Vulkan" or "DX11"
         || Regex.IsMatch(v, @"^(DX12|Vulkan|DX11)(\|(DX12|Vulkan|DX11))+$")
         || Regex.IsMatch(v, @"^GPU:(nvidia|amd|intel)(:[A-Za-z0-9 .]+(\|[A-Za-z0-9 .]+)*)?$");
+    }
 
     private static bool IniName(string? s) => !string.IsNullOrWhiteSpace(s) && s.IndexOfAny(new[] { '[', ']', '=', '\n', '\r', ';' }) < 0;
 
@@ -266,8 +289,16 @@ public sealed class StoreCatalog
         if (e.Gpus.Count == 0) return true;
         if (gpu is null) return false;
         var vendor = gpu.Vendor.ToString().ToLowerInvariant();
-        return e.Gpus.Any(g => g.Vendor == vendor && (g.Generations.Count == 0 || g.Generations.Any(x => gpu.Generation.StartsWith(x, StringComparison.OrdinalIgnoreCase))));
+        return e.Gpus.Any(g => g.Vendor == vendor && (g.Generations.Count == 0 || g.Generations.Any(x => GenerationIs(gpu.Generation, x))));
     }
+
+    /// <summary>
+    /// The card's generation is the named one, or a variant of it ("RDNA 2 integrated", "RDNA 3.5 integrated" for "RDNA 3"); but
+    /// "Turing" (RTX 20) never matches "Turing GTX" (GTX 16, no RTX features).
+    /// </summary>
+    public static bool GenerationIs(string? generation, string named) =>
+        generation is not null && generation.StartsWith(named, StringComparison.OrdinalIgnoreCase)
+        && (generation.Length == named.Length || !generation.EndsWith(" GTX", StringComparison.OrdinalIgnoreCase));
 
     public static bool FitsApi(StoreEntry e, GraphicsApi api) =>
         e.Apis.Count == 0 || e.Apis.Any(a => a switch

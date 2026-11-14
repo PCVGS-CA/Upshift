@@ -607,7 +607,7 @@ public sealed partial class LibraryPage : Page
             await ShowMessageAsync("OptiPatcher wasn't added", patched?.Message ?? ViewModel.StatusText);
     }
 
-    private static bool HasOptiPatcher => AppServices.Catalog.Addons.Any(a => a.Id == OptiPatcher.ComponentId);
+    private static bool HasOptiPatcher => LibraryViewModel.OptiPatcherOffered;
 
     /// <summary>Where "Restore my previous OptiScaler settings" takes them from: the newer of the copy saved at uninstall and a leftover ini.</summary>
     private sealed record RestoreSource(string SettingsFolder, string? Path, DateTime? Time, bool FromLeftover, string? OldDefaults)

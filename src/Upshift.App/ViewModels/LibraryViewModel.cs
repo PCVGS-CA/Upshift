@@ -455,6 +455,24 @@ public sealed partial class LibraryViewModel : ObservableObject
     public async Task<InstallResult?> AddOptiPatcherAsync(GameCardViewModel card)
     {
         if (IsBusy || card.Info.TargetDir is not { } target) return null;
+        // Since 1.8 OptiPatcher is the Upscaler Store's "optipatcher" recipe (same file, folder and setting, recorded in the game's
+        // store record). The catalog route below stays for a store without the entry.
+        if (StoreService.Store.Find(OptiPatcher.ComponentId) is { } entry)
+        {
+            IsBusy = true;
+            try
+            {
+                var result = await StoreService.AddAsync(entry, card.Info, new Progress<string>(s => StatusText = s));
+                StatusText = string.Empty;
+                return result;
+            }
+            catch (Exception ex) when (ex is ComponentDownloadException or IOException or UnauthorizedAccessException or InvalidOperationException or HttpRequestException)
+            {
+                StatusText = $"Couldn't get OptiPatcher: {Helpers.ScreenText.Clean(ex.Message)}";
+                return null;
+            }
+            finally { IsBusy = false; }
+        }
         if (AppServices.Catalog.Addons.FirstOrDefault(c => c.Id == OptiPatcher.ComponentId) is not { PinnedVersion: { } version } component)
         {
             StatusText = "This catalog has no OptiPatcher release.";
@@ -482,8 +500,19 @@ public sealed partial class LibraryViewModel : ObservableObject
     }
 
     /// <summary>Takes OptiPatcher out again: its file (and the plugins folder Upshift made for it) and the ASI setting.</summary>
-    public Task<InstallResult?> RemoveOptiPatcherAsync(GameCardViewModel card, string relativePath) =>
-        ConfigureOptiScalerAsync(card, OptiPatcher.Settings(false), removeFile: relativePath);
+    public async Task<InstallResult?> RemoveOptiPatcherAsync(GameCardViewModel card, string? relativePath)
+    {
+        if (StoreService.InGame(card.Info, OptiPatcher.ComponentId) is not null)
+            return await StoreService.RemoveAsync(card.Info, OptiPatcher.ComponentId, new Progress<string>(s => StatusText = s));
+        return relativePath is null ? null : await ConfigureOptiScalerAsync(card, OptiPatcher.Settings(false), removeFile: relativePath);
+    }
+
+    /// <summary>OptiPatcher in this game: from the store (1.8+) or added by 1.6/1.7 through the game's record.</summary>
+    public static bool HasOptiPatcherIn(GameCardViewModel card, InstallManifest? manifest) =>
+        StoreService.InGame(card.Info, OptiPatcher.ComponentId) is not null || (manifest is not null && OptiPatcher.InstalledPath(manifest) is not null);
+
+    public static bool OptiPatcherOffered =>
+        StoreService.Store.Find(OptiPatcher.ComponentId) is not null || AppServices.Catalog.Addons.Any(a => a.Id == OptiPatcher.ComponentId);
 
     public Task<InstallResult?> InstallOptiScalerAsync(GameCardViewModel card, CachedComponent component, string proxyName, InstallRestore? restore = null) =>
         RunInstallAsync(card, new InstallPlan

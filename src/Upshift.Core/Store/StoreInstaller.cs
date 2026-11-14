@@ -124,7 +124,7 @@ public static partial class OptiScalerInstaller
             {
                 var parts = value.Split(':');
                 if (!string.Equals(ctx.GpuVendor, parts[1], StringComparison.OrdinalIgnoreCase)) return $"Needs a {parts[1].ToUpperInvariant()} graphics card.";
-                if (parts.Length > 2 && !parts[2].Split('|').Any(g => ctx.GpuGeneration?.StartsWith(g, StringComparison.OrdinalIgnoreCase) == true))
+                if (parts.Length > 2 && !parts[2].Split('|').Any(g => StoreCatalog.GenerationIs(ctx.GpuGeneration, g)))
                     return $"Needs a {parts[2].Replace("|", " or ")} card.";
             }
             else if (value.Contains("DX") || value.Contains("Vulkan"))
@@ -209,6 +209,9 @@ public static partial class OptiScalerInstaller
                         var (downloadId, inside) = (step.From!.Split(':', 2)[0], step.From.Split(':', 2)[1]);
                         if (!plan.StoreSources.TryGetValue(downloadId, out var root)) throw new IOException($"The download \"{downloadId}\" is missing.");
                         var from = Path.Combine(root, inside);
+                        // A one-file download (not extracted, "id:"): that file, copied to the path in To.
+                        if (inside.Length == 0 && !(entry.Recipe ?? new()).Any(x => x.Type == "extract" && x.From == downloadId))
+                            from = Directory.EnumerateFiles(root).Where(f => !Path.GetFileName(f).StartsWith(".upshift-") && !Path.GetFileName(f).StartsWith(".pcvgs-")).ToList() is { Count: 1 } single ? single[0] : throw new IOException($"The download \"{downloadId}\" isn't one file.");
                         var to = places.Resolve(step.To!);
                         if (File.Exists(from)) PutFile(from, to, target, dataDir, entry, installed, undo, log);
                         else if (Directory.Exists(from))

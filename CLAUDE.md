@@ -1197,6 +1197,31 @@ errors and no warnings.
   main's catalog.v2.json now has the 1.7 changes (FidelityFX 2.4 sources incl. Vulkan, `officialDlss5`, `addons` anr, `requireDigest`);
   1.3–1.6 copies read it too and ignore what they don't know. store.json is on main now (read by 1.7+ only).
 
+- **1.8.0-test.1 (2026-11-14), not released: the Store for all hardware.** Branch `feature/1.4`, version 1.8.0, package in
+  `releases\1.8.0-test.1`.
+  - store.json now has 22 entries in three page sections (`StoreTypes.SectionOf`): Managed by Upshift (builtin optiscaler,
+    testbuilds, upscaler-files, dlss5, helixsr, amd-fsr4; recipes anr, amd-nr, optipatcher), Driver features (link-only with
+    `"section": "driver"`: NVIDIA app DLSS override, Adrenalin FSR upgrade (AMD drivers page, since the driver check's link is a
+    versioned release-notes page), Intel XeSS 3 FG override (the driver check's Intel page)) and Other projects (10 link-only).
+  - New rules: `link` accepted for `repo` (store.json keeps `repo` for 1.7.0); `section` only "driver" on link-only; a download
+    with a fixed tag may carry `sha256` (also checked, via the component's PinnedVersion/PinnedSha256); `copy` from `"id:"` takes
+    a one-file download that isn't extracted (OptiPatcher's .asi); requirement `"Upshift 1.8"` (older copies reject the entry:
+    1.7.0 doesn't know it, so it never sees the OptiPatcher recipe); author setups may not run cmd/powershell/wscript/etc. or
+    pass .bat/.cmd/.ps1/.vbs/.js args. `StoreCatalog.GenerationIs`: "Turing" no longer matches "Turing GTX".
+  - **OptiPatcher** is the `optipatcher` recipe (v0.42, pinned hash 2a6e033a…, `{OptiScalerFolder}\plugins\OptiPatcher.asi`,
+    `[Plugins] LoadAsiPlugins=true`, from its README). The install tick box, batch install and the More options switch go through
+    `StoreService` (`LibraryViewModel.AddOptiPatcherAsync`/`RemoveOptiPatcherAsync`, `HasOptiPatcherIn`); games that got it from
+    1.6/1.7 (manifest `Added`) keep it and are removed the old way. The catalog `addons` entry stays for 1.6/1.7.
+  - Entry facts checked on GitHub 2026-11-14: OpenNR-OptiScaler is GPL-3.0; DLSS NR on Intel says Apache-2.0 (the user's list
+    said "not stated"; GitHub's licence kept); zmodelerlover/dlss5-neural-amd moved to zmodelerlover/OpenNR-ReShade (MIT).
+    AMD-NR's README: RX 6000 runs the danielblnc runtime with AMD's HIP SDK (written for its current release, not checked for
+    Alpha0.3.2).
+  - Tested: harness t9 207/207 (28 new: counts and sections, new rules, a 1.7 copy leaves only OptiPatcher out, GTX, real
+    OptiPatcher v0.42 at the pinned hash, wrong hash refused, add/remove exact on 0.9.4, v10 → `OptiScaler\plugins`,
+    uninstall clean); the app on throwaway data (17 of 22 on the RX 9070 XT, 22 with the filter off, sections, details, the
+    upscaler-files builtin opens Updates). `ui.ps1` now only drives the Debug build (the user's installed 1.7.0 was running).
+    Not tested: the OptiPatcher switch in the app on a game (no throwaway game with OptiScaler), a real game.
+
 ## Next
 
 1. **DLSS 5 follow-ups:**

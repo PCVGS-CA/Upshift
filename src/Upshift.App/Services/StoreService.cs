@@ -56,10 +56,16 @@ public static class StoreService
 
     private static string RepoOf(StoreEntry entry) => new Uri(entry.Repo).AbsolutePath.Trim('/');
 
-    private static CatalogComponent Component(StoreEntry entry, string downloadId, string asset) => new()
+    private static CatalogComponent Component(StoreEntry entry, string downloadId, string asset)
     {
-        Id = $"store-{entry.Id}-{downloadId}", Name = entry.Name, Kind = "store", Repo = RepoOf(entry), AssetPattern = asset, RequireDigest = true
-    };
+        // A download with a fixed tag and a SHA-256 (OptiPatcher): checked against that too, besides GitHub's digest.
+        var step = entry.Recipe?.FirstOrDefault(s => s.Type == "download" && s.Id == downloadId);
+        return new()
+        {
+            Id = $"store-{entry.Id}-{downloadId}", Name = entry.Name, Kind = "store", Repo = RepoOf(entry), AssetPattern = asset, RequireDigest = true,
+            PinnedVersion = step?.Sha256 is not null ? step.Tag : null, PinnedSha256 = step?.Sha256
+        };
+    }
 
     private static IEnumerable<(string Id, string Asset, string Tag)> Downloads(StoreEntry entry) =>
         entry.Type == StoreTypes.AuthorSetup && entry.Setup is { } s

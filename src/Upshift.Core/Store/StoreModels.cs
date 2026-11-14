@@ -19,6 +19,9 @@ public sealed class StoreEntry
     public string Author { get; set; } = "";
     /// <summary>The project's page, https://github.com/owner/repo for anything downloaded.</summary>
     public string Repo { get; set; } = "";
+    /// <summary>"link" is accepted for <see cref="Repo"/> (store.json keeps "repo" so 1.7.0 copies still read it).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Link { get => null; set { if (!string.IsNullOrWhiteSpace(value)) Repo = value; } }
     /// <summary>The licence as the project states it, or "not stated".</summary>
     public string License { get; set; } = "not stated";
     /// <summary>One line.</summary>
@@ -32,7 +35,9 @@ public sealed class StoreEntry
     /// <summary>recipe, author-setup, user-supplied, link-only or builtin.</summary>
     public string Type { get; set; } = "link-only";
     public string? Notes { get; set; }
-    /// <summary>builtin: the app page it opens (helixsr, dlss5, testbuilds).</summary>
+    /// <summary>Link-only entries: "driver" puts it under Driver features (a setting in the graphics driver's own app); otherwise Other projects.</summary>
+    public string? Section { get; set; }
+    /// <summary>builtin: the app page it opens (<see cref="StoreTypes.Builtins"/>).</summary>
     public string? Builtin { get; set; }
     /// <summary>recipe: the steps.</summary>
     public List<RecipeStep>? Recipe { get; set; }
@@ -65,9 +70,11 @@ public sealed class RecipeStep
     public string? Id { get; set; }
     public string? Asset { get; set; }
     public string? Tag { get; set; }
+    /// <summary>download with a fixed tag: the asset's SHA-256 as well (checked besides GitHub's digest).</summary>
+    public string? Sha256 { get; set; }
 
     // extract: From = a download id.
-    // copy: From = "downloadId:path inside" (a file or folder), To = a path under {GameFolder}, {OptiScalerFolder} or {UpshiftData}\<entry id>.
+    // copy: From = "downloadId:path inside" (a file or folder; "downloadId:" alone for a download that is one file, not extracted), To = a path under {GameFolder}, {OptiScalerFolder} or {UpshiftData}\<entry id>.
     public string? From { get; set; }
     public string? To { get; set; }
     /// <summary>copy: files (relative to To) the user may edit; on a version change their edited copy is kept.</summary>
@@ -83,7 +90,7 @@ public sealed class RecipeStep
     public string? Value { get; set; }
 
     // requires: Values, all must hold ("OptiScaler from Upshift", "OptiScaler test build", "DX12", "Vulkan", "DX12|Vulkan",
-    // "GPU:amd", "GPU:amd:RDNA 4|RDNA 3").
+    // "GPU:amd", "GPU:amd:RDNA 4|RDNA 3", "Upshift 1.8" = this version of Upshift or newer; older copies reject the entry).
     public List<string>? Values { get; set; }
 
     // message: Text, shown after the install.
@@ -117,7 +124,13 @@ public static class StoreTypes
     public static readonly string[] All = { Recipe, AuthorSetup, UserSupplied, LinkOnly, Builtin };
     public static readonly string[] Statuses = { "Stable", "Beta", "Experimental" };
     public static readonly string[] Steps = { "download", "extract", "copy", "rename", "ini-set", "requires", "message" };
-    public static readonly string[] Builtins = { "helixsr", "dlss5", "testbuilds" };
+    public static readonly string[] Builtins = { "optiscaler", "testbuilds", "upscaler-files", "dlss5", "helixsr", "amd-fsr4" };
+    public const string DriverSection = "driver";
+
+    /// <summary>The store page's sections: Managed by Upshift (builtin, recipe, user-supplied, author setup), Driver features, Other projects.</summary>
+    public static string SectionOf(StoreEntry e) =>
+        e.Type != LinkOnly ? "Managed by Upshift" : e.Section == DriverSection ? "Driver features" : "Other projects";
+    public static readonly string[] Sections = { "Managed by Upshift", "Driver features", "Other projects" };
     public static readonly string[] Apis = { "DX12", "Vulkan", "DX11" };
 
     public static string Label(string type) => type switch

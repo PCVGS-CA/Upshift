@@ -2,6 +2,22 @@
 
 All notable changes to Upshift. Each release's section becomes its GitHub release notes, so the heading must be `## [x.y.z]` with the same version as `Directory.Build.props` (a date after it is fine).
 
+## [1.8.0]
+
+The Upscaler Store covers every graphics card: driver features, more projects, and OptiPatcher.
+
+### New
+
+- Store sections: Managed by Upshift, Driver features (NVIDIA app DLSS override, AMD Adrenalin's FSR upgrade, Intel's XeSS 3 frame generation override) and Other projects.
+- Store entries for OptiScaler, DLSS/FSR/XeSS file updates and AMD's FSR 4 upgrade switch, which open Upshift's own pages.
+- More projects to read about: OpenNR Installer, OpenNR-ReShade, OpenNR-OptiScaler, OptiScaler NR PreSR MFG, dlssg-to-fsr3, Magpie and Lossless Scaling.
+- OptiPatcher is now a Store add-on (same file, folder and setting); games that already have it keep it.
+
+### Changes
+
+- ANR is listed as Beta and for every card; AMD-NR also for RX 6000 (needs AMD's HIP SDK); the DLSS 5 build is listed for RTX 40 and newer.
+- GTX 16 cards no longer count as RTX 20 for Store entries.
+
 ## [1.7.0] - 2026-11-15
 
 The Upscaler Store, OptiScaler test builds per game, the FSR 4 model choice, and AMD's newest FSR files.
