@@ -24,18 +24,18 @@ public sealed class OverlaySettingsView : UserControl
         var settings = AppServices.Settings.Current;
         var items = OverlayItems.Normalize(settings.OverlayItems);
 
-        var show = new ToggleSwitch { Header = "Show overlay while measuring", IsOn = settings.MeasureOverlay };
+        var show = new ToggleSwitch { IsOn = settings.MeasureOverlay, OnContent = "On", OffContent = "Off" };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(show, "Show overlay while measuring");
         show.Toggled += (_, _) => Save(s => s.MeasureOverlay = show.IsOn);
 
-        var style = new RadioButtons { Header = "Style", MaxColumns = 2 };
+        var style = new RadioButtons { MaxColumns = 2 };
         style.Items.Add(new RadioButton { Content = "Full", Tag = "Full" });
         style.Items.Add(new RadioButton { Content = "Minimal (one line)", Tag = "Minimal" });
         style.SelectedIndex = string.Equals(settings.OverlayStyle, "Minimal", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(style, "Overlay style");
         style.SelectionChanged += (_, _) => Save(s => s.OverlayStyle = style.SelectedIndex == 1 ? "Minimal" : "Full");
 
-        var corner = new ComboBox { Header = "Corner", MinWidth = 150 };
+        var corner = new ComboBox { MinWidth = 150 };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(corner, "Overlay corner");
         foreach (var (value, label) in new[] { ("TopLeft", "Top left"), ("TopRight", "Top right"), ("BottomLeft", "Bottom left"), ("BottomRight", "Bottom right") })
             corner.Items.Add(new ComboBoxItem { Content = label, Tag = value });
@@ -46,20 +46,19 @@ public sealed class OverlaySettingsView : UserControl
             if (corner.SelectedItem is ComboBoxItem { Tag: string tag }) Save(s => s.OverlayCorner = tag);
         };
 
-        var opacity = new Slider { Header = $"Panel opacity: {Math.Clamp(settings.OverlayOpacity, 30, 100)}%", Minimum = 30, Maximum = 100, StepFrequency = 5, Value = Math.Clamp(settings.OverlayOpacity, 30, 100), Width = 220 };
+        var opacityText = new TextBlock { Text = $"{Math.Clamp(settings.OverlayOpacity, 30, 100)}%", VerticalAlignment = VerticalAlignment.Center, MinWidth = 40 };
+        var opacity = new Slider { Minimum = 30, Maximum = 100, StepFrequency = 5, Value = Math.Clamp(settings.OverlayOpacity, 30, 100), Width = 220 };
         opacity.ThumbToolTipValueConverter = null;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(opacity, "Overlay panel opacity");
         opacity.ValueChanged += (_, _) =>
         {
-            opacity.Header = $"Panel opacity: {(int)Math.Round(opacity.Value)}%";
+            opacityText.Text = $"{(int)Math.Round(opacity.Value)}%";
             Save(s => s.OverlayOpacity = (int)Math.Round(opacity.Value));
         };
 
-        var look = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 24, Children = { style, corner, opacity } };
 
         // "Show on overlay": the defaults first, then the optional ones.
         var boxes = new StackPanel { Spacing = 0 };
-        boxes.Children.Add(new TextBlock { Text = "Show on overlay", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) });
         foreach (var (key, label) in OverlayItems.All)
         {
             var box = new CheckBox { Content = label, IsChecked = items.Contains(key), MinHeight = 28, Padding = new Thickness(6, 4, 0, 0) };
@@ -105,7 +104,23 @@ public sealed class OverlaySettingsView : UserControl
         Grid.SetColumn(previewColumn, 1);
         grid.Children.Add(previewColumn);
 
-        Content = new StackPanel { Spacing = 12, Margin = new Thickness(0, 8, 0, 0), Children = { show, look, grid } };
+        // Settings rows: the label and one line of help on the left, the control on the right.
+        Content = new StackPanel
+        {
+            Spacing = 6, Margin = new Thickness(0, 4, 0, 4),
+            Children =
+            {
+                new Helpers.SettingsCard { Header = "Show overlay while measuring", Description = "Live figures on the game's screen; Shift+F10 hides it.", Action = show, Keywords = "overlay show" },
+                new Helpers.SettingsCard { Header = "Style", Description = "Full panel, or one line.", Action = style, Keywords = "overlay minimal full" },
+                new Helpers.SettingsCard { Header = "Corner", Description = "Where it sits on the game's screen.", Action = corner, Keywords = "overlay position" },
+                new Helpers.SettingsCard
+                {
+                    Header = "Panel opacity", Description = "How much of the game shows through.", Keywords = "overlay transparency",
+                    Action = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { opacity, opacityText } }
+                },
+                new Helpers.SettingsCard { Header = "Show on overlay", Description = "What it shows, with a preview.", Wide = true, Action = grid, Keywords = "overlay items preview" }
+            }
+        };
         Loaded += (_, _) => { _loading = false; Redraw(); };
     }
 

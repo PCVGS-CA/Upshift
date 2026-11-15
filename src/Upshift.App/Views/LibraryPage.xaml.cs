@@ -610,7 +610,7 @@ public sealed partial class LibraryPage : Page
     private static bool HasOptiPatcher => LibraryViewModel.OptiPatcherOffered;
 
     /// <summary>Where "Restore my previous OptiScaler settings" takes them from: the newer of the copy saved at uninstall and a leftover ini.</summary>
-    private sealed record RestoreSource(string SettingsFolder, string? Path, DateTime? Time, bool FromLeftover, string? OldDefaults)
+    internal sealed record RestoreSource(string SettingsFolder, string? Path, DateTime? Time, bool FromLeftover, string? OldDefaults)
     {
         public InstallRestore ToRestore(bool restore, bool removeLeftovers)
         {
@@ -621,7 +621,7 @@ public sealed partial class LibraryPage : Page
         }
     }
 
-    private static RestoreSource RestoreSourceFor(GameCardViewModel card, string target)
+    internal static RestoreSource RestoreSourceFor(GameCardViewModel card, string target)
     {
         var settingsFolder = SavedSettings.FolderFor(AppServices.DataDir, card.Name);
         var saved = SavedSettings.Latest(settingsFolder);

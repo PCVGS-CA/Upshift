@@ -166,7 +166,7 @@ public sealed partial class ComponentStore : IDisposable
                     return Task.CompletedTask;
                 }, ct);
             progress?.Report($"Unpacking {asset.Name}…");
-            return await StoreAsync(component, version, asset.Name, actual, staging => Task.Run(() => Extract(download, staging, component.PackageFiles), ct), ct);
+            return await StoreAsync(component, version, asset.Name, actual, staging => Task.Run(() => Extract(download, staging, component.PackageFiles, component.KeepPaths, component.SkipNeverDownloaded), ct), ct);
         }
         finally
         {
@@ -279,7 +279,9 @@ public sealed partial class ComponentStore : IDisposable
         }
     }
 
-    private static void Extract(string archivePath, string destination, IReadOnlyCollection<string>? only = null)
+    /// <summary>Unpacks an archive (public for the test harness): PackageFiles flattened, or KeepPaths, never the never-downloaded files when asked.</summary>
+    public static void Extract(string archivePath, string destination, IReadOnlyCollection<string>? only = null,
+        IReadOnlyCollection<string>? keepPaths = null, bool skipNever = false)
     {
         var root = Path.GetFullPath(destination) + Path.DirectorySeparatorChar;
         using var archive = ArchiveFactory.Open(archivePath);
@@ -298,16 +300,27 @@ public sealed partial class ComponentStore : IDisposable
             }
             return;
         }
+        var keep = keepPaths?.Select(k => k.Replace('\\', '/')).ToList();
         foreach (var entry in archive.Entries.Where(e => !e.IsDirectory && e.Key is not null))
         {
+            var key = entry.Key!.Replace('\\', '/');
+            if (keep is { Count: > 0 } && !keep.Any(k => k.EndsWith('/') ? key.StartsWith(k, StringComparison.OrdinalIgnoreCase) : key.Equals(k, StringComparison.OrdinalIgnoreCase)))
+                continue;
+            // NVIDIA's own and modified files are always the user's to supply: never unpacked, whatever the archive holds.
+            if (skipNever && (Store.StoreCatalog.IsNeverDownloaded(key) || Store.StoreCatalog.IsNeverDownloadedPath(key))) continue;
             // Refuse entries that would land outside the destination ("zip slip").
             var path = Path.GetFullPath(Path.Combine(destination, entry.Key!));
             if (!path.StartsWith(root, StringComparison.OrdinalIgnoreCase))
                 throw new ComponentDownloadException($"The archive contains an unsafe path: {entry.Key}");
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             entry.WriteToFile(path, new ExtractionOptions { Overwrite = true });
+            // A DLL signed by NVIDIA is NVIDIA's own file, whatever its name: never kept from a store download.
+            if (skipNever && path.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) && Install.SignatureCheck.Problem(path, NvidiaSigner) is null)
+                File.Delete(path);
         }
     }
+
+    private static readonly string[] NvidiaSigner = { "NVIDIA Corporation" };
 
     private static async Task<byte[]> HashFileAsync(string path, HashAlgorithm algorithm, CancellationToken ct)
     {

@@ -205,6 +205,12 @@ public sealed class CatalogComponent
     public string? PinnedSha256 { get; set; }
     /// <summary>A download is refused unless GitHub reports a SHA-256 digest for the asset (and it matches).</summary>
     public bool RequireDigest { get; set; }
+    /// <summary>
+    /// Store downloads: only these paths inside the archive are unpacked (a file, or a folder ending in "/"), folders kept. Null =
+    /// everything. Store downloads also never unpack the files Upshift never downloads (NVIDIA's own and modified files).
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore] public List<string>? KeepPaths { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore] public bool SkipNeverDownloaded { get; set; }
     public string? VerifyBeforeRelease { get; set; }
 
     /// <summary>For a test build: the component it's a test build of ("optiscaler"). Its newest release is its target.</summary>

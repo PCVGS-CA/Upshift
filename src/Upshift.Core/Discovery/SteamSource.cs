@@ -51,6 +51,10 @@ public sealed class SteamSource : IGameSource
         return results;
     }
 
+    /// <summary>Whether Steam has the app installed (its appmanifest in one of the libraries).</summary>
+    public static bool AppInstalled(int appId) =>
+        FindSteamRoot() is { } root && FindLibraries(root).Any(l => File.Exists(Path.Combine(l, "steamapps", $"appmanifest_{appId}.acf")));
+
     private static string? FindSteamRoot()
     {
         try

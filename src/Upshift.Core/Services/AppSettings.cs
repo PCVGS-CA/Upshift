@@ -108,6 +108,12 @@ public sealed class AppSettings
     public string? ScsKillerPath { get; set; }
 
 
+    /// <summary>The page Upshift opens on: "library" (default), "updates" or "store".</summary>
+    public string StartPage { get; set; } = "library";
+
+    /// <summary>The Settings category opened last (general, optiscaler, measure, store, files, advanced).</summary>
+    public string SettingsCategory { get; set; } = "general";
+
     /// <summary>Collapsible sections the user left open (true) or closed (false), by a fixed key such as "game.changes".</summary>
     public Dictionary<string, bool> OpenSections { get; set; } = new();
 

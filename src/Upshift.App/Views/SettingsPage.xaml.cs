@@ -6,25 +6,46 @@ using Upshift.App.Services;
 using Upshift.Core.Catalog;
 using Upshift.Core.Hardware;
 using Upshift.Core.Install;
+using Upshift.Core.Models;
 using Upshift.Core.Services;
 using Upshift.Core.UserFiles;
 using Windows.Storage.Pickers;
 
 namespace Upshift.App.Views;
 
+/// <summary>
+/// Settings in categories (General, OptiScaler, Measure, Store &amp; add-ons, Your files, Advanced): a list on the left, top tabs
+/// when the window is narrow, and the last one opened remembered. Each row is a SettingsCard (label and one line of help on the
+/// left, the control on the right, longer help in an ⓘ tooltip). The search box jumps to a row. No path with the Windows user
+/// name is shown.
+/// </summary>
 public sealed partial class SettingsPage : Page
 {
+    /// <summary>A category to open next time Settings opens (set by other pages, e.g. the Store's "Add your file in Settings").</summary>
+    public static string? RequestedCategory { get; set; }
+
+    private static readonly (string Id, string Title, string Glyph)[] Categories =
+    {
+        ("general", "General", "\uE713"), ("optiscaler", "OptiScaler", "\uE7F4"), ("measure", "Measure", "\uE9D2"),
+        ("store", "Store & add-ons", "\uE719"), ("files", "Your files", "\uE8B7"), ("advanced", "Advanced", "\uE90F")
+    };
+
+    private bool _switchingCategory;
+
     public SettingsPage()
     {
         InitializeComponent();
-        DataDirText.Text = AppServices.DataDir;
+        BuildCategories();
+        StartPageBox.SelectedItem = StartPageBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == AppServices.Settings.Current.StartPage)
+                                    ?? StartPageBox.Items[0];
+        _startPageReady = true;
         SteamGridDbKeyBox.Password = AppServices.Settings.Current.SteamGridDbKey ?? "";
         AutoCheckSwitch.IsOn = AppServices.Settings.Current.AutoCheckUpdates;
         AutoCheckSwitch.Toggled += AutoCheck_Toggled;
         _loadingTestBuilds = true;
         TestBuildsSwitch.IsOn = AppServices.Settings.Current.OptiScalerTestBuilds;
         TestBuildUpdateBox.SelectedIndex = AppServices.Settings.Current.TestBuildAutoUpdate ? 1 : 0;
-        TestBuildUpdateBox.IsEnabled = TestBuildsSwitch.IsOn;
+        TestBuildUpdateCard.Visibility = TestBuildsSwitch.IsOn ? Visibility.Visible : Visibility.Collapsed;
         _loadingTestBuilds = false;
         CatalogUrlBox.Text = AppServices.Settings.Current.CatalogUrl;
         CatalogStatusText.Text = AppServices.CatalogStatus
@@ -32,16 +53,223 @@ public sealed partial class SettingsPage : Page
                 ? string.IsNullOrWhiteSpace(AppServices.Settings.Current.CatalogUrl) ? "Using Upshift's online catalog." : "Using the catalog from this address."
                 : "Using the built-in catalog (the online one isn't newer or couldn't be reached).");
         BuildUserFileRows();
-        Helpers.Sections.Bind(AdvancedFilesExpander, "settings.advancedFiles");
+        Helpers.Sections.Bind(AdvancedFilesExpander, "settings.notUsedFiles");
         ShowScsKiller();
 
         BuildHiddenRows();
         Helpers.Sections.Bind(HiddenExpander, "settings.hiddenGames");
+        Helpers.Sections.Bind(OverlayExpander, "settings.overlay");
         Helpers.AutoScroll.Attach(PageScroller);
         BuildMeasureKeys();
         BuildFsr4ModelDefault();
         BuildAnr();
         BuildDeveloperOptions();
+        if (DeveloperPanel.Visibility == Visibility.Visible) RequestedCategory ??= "advanced";
+        ShowCategory(RequestedCategory ?? AppServices.Settings.Current.SettingsCategory, remember: RequestedCategory is null);
+        RequestedCategory = null;
+    }
+
+    // ---------------- categories ----------------
+
+    private IEnumerable<StackPanel> Panels => new[] { GeneralPanel, OptiScalerPanel, MeasurePanel, StorePanel, FilesPanel, AdvancedPanel };
+
+    private void BuildCategories()
+    {
+        foreach (var (id, title, glyph) in Categories)
+        {
+            var item = new ListViewItem
+            {
+                Tag = id,
+                Content = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal, Spacing = 12,
+                    Children = { new FontIcon { Glyph = glyph, FontSize = 16 }, new TextBlock { Text = title } }
+                }
+            };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(item, title);
+            CategoryList.Items.Add(item);
+            var tab = new SelectorBarItem { Text = title, Tag = id };
+            CategoryTabs.Items.Add(tab);
+        }
+    }
+
+    /// <summary>Shows one category's rows and selects it in the list and the tabs; remembered for next time.</summary>
+    private void ShowCategory(string? id, bool remember = true)
+    {
+        if (Categories.All(c => c.Id != id)) id = "general";
+        _switchingCategory = true;
+        foreach (var panel in Panels) panel.Visibility = (string)panel.Tag == id ? Visibility.Visible : Visibility.Collapsed;
+        CategoryList.SelectedItem = CategoryList.Items.OfType<ListViewItem>().First(i => (string)i.Tag == id);
+        CategoryTabs.SelectedItem = CategoryTabs.Items.First(i => (string)i.Tag == id);
+        _switchingCategory = false;
+        PageScroller.ChangeView(null, 0, null, true);
+        if (!remember || AppServices.Settings.Current.SettingsCategory == id) return;
+        var settings = AppServices.Settings.Current;
+        settings.SettingsCategory = id!;
+        try { AppServices.Settings.Save(settings); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
+    private void CategoryList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_switchingCategory && CategoryList.SelectedItem is ListViewItem { Tag: string id }) ShowCategory(id);
+    }
+
+    private void CategoryTabs_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
+    {
+        if (!_switchingCategory && sender.SelectedItem is { Tag: string id }) ShowCategory(id);
+    }
+
+    /// <summary>Narrow window: the categories become tabs above the rows.</summary>
+    private void Root_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var narrow = e.NewSize.Width < 820;
+        CategoryList.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
+        CategoryTabs.Visibility = narrow ? Visibility.Visible : Visibility.Collapsed;
+        NavColumn.Width = narrow ? new GridLength(0) : new GridLength(220);
+        Grid.SetColumn(NavHeader, narrow ? 1 : 0);
+        Grid.SetColumn(CategoryTabs, 1);
+        Grid.SetRow(CategoryTabs, narrow ? 0 : 0);
+        NavHeader.Orientation = narrow ? Orientation.Horizontal : Orientation.Vertical;
+        CategoryTabs.Margin = narrow ? new Thickness(0, 96, 0, 0) : new Thickness(0);
+    }
+
+    // ---------------- search ----------------
+
+    /// <summary>Every row the search can jump to: its label, help and keywords, and the category it's in.</summary>
+    private List<(string Header, string Text, string Category, FrameworkElement Row)> Index()
+    {
+        var rows = new List<(string, string, string, FrameworkElement)>();
+        foreach (var panel in Panels)
+            foreach (var row in Rows(panel))
+                switch (row)
+                {
+                    case Helpers.SettingsCard card when card.Header.Length > 0:
+                        rows.Add((card.Header, $"{card.Header} {card.Description} {card.Tip} {card.Keywords}", (string)panel.Tag, card));
+                        break;
+                    case Helpers.SettingsExpander expander:
+                        rows.Add((expander.Header, $"{expander.Header} {expander.Description} {expander.Tip} {expander.Keywords}", (string)panel.Tag, expander));
+                        break;
+                }
+        return rows;
+    }
+
+    private static IEnumerable<FrameworkElement> Rows(Panel panel)
+    {
+        foreach (var child in panel.Children.OfType<FrameworkElement>())
+        {
+            yield return child;
+            if (child is Panel inner) foreach (var nested in Rows(inner)) yield return nested;
+        }
+    }
+
+    private List<(string Header, string Text, string Category, FrameworkElement Row)> Matches(string query)
+    {
+        var words = query.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return Index().Where(r => words.All(w => r.Text.Contains(w, StringComparison.CurrentCultureIgnoreCase)))
+            .OrderByDescending(r => r.Header.StartsWith(query, StringComparison.CurrentCultureIgnoreCase)).ToList();
+    }
+
+    private void Search_TextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
+    {
+        if (args.Reason != AutoSuggestionBoxTextChangeReason.UserInput) return;
+        var text = sender.Text.Trim();
+        sender.ItemsSource = text.Length == 0 ? null
+            : Matches(text).Select(m => $"{m.Header} · {Categories.First(c => c.Id == m.Category).Title}").Distinct().Take(12).ToList();
+    }
+
+    private void Search_SuggestionChosen(AutoSuggestBox sender, AutoSuggestBoxSuggestionChosenEventArgs args)
+    {
+        if (args.SelectedItem is string chosen) JumpTo(chosen.Split(" · ")[0]);
+    }
+
+    private void Search_QuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
+    {
+        if (args.ChosenSuggestion is string chosen) JumpTo(chosen.Split(" · ")[0]);
+        else if (Matches(args.QueryText.Trim()).FirstOrDefault() is { Header: { } header }) JumpTo(header);
+    }
+
+    /// <summary>Opens the row's category, scrolls it into view and outlines it for a moment.</summary>
+    private void JumpTo(string header)
+    {
+        if (Index().FirstOrDefault(r => r.Header == header) is not { Row: { } row } match) return;
+        ShowCategory(match.Category);
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+        {
+            row.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.2, AnimationDesired = true });
+            if (row is Helpers.SettingsCard card) card.Flash();
+            if (row is Helpers.SettingsExpander expander) { expander.IsExpanded = true; expander.Flash(); }
+        });
+    }
+
+    // ---------------- General: page at start-up ----------------
+
+    private bool _startPageReady;
+
+    private void StartPage_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_startPageReady || StartPageBox.SelectedItem is not ComboBoxItem { Tag: string tag }) return;
+        var settings = AppServices.Settings.Current;
+        settings.StartPage = tag;
+        try { AppServices.Settings.Save(settings); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
+    // ---------------- Advanced: logs, reset ----------------
+
+    private void OpenLogs_Click(object sender, RoutedEventArgs e)
+    {
+        var logs = Path.Combine(AppServices.DataDir, "logs");
+        Directory.CreateDirectory(logs);
+        Process.Start(new ProcessStartInfo("explorer.exe", $"\"{logs}\"") { UseShellExecute = true });
+    }
+
+    /// <summary>Choices back to their defaults. Kept: your files, hidden games, the SteamGridDB key, records of what's in games, and
+    /// test builds / ANR while a game uses them.</summary>
+    private async void Reset_Click(object sender, RoutedEventArgs e)
+    {
+        var answer = await ShowDialogAsync(new ContentDialog
+        {
+            XamlRoot = XamlRoot, Title = "Reset settings?",
+            Content = new TextBlock
+            {
+                TextWrapping = TextWrapping.Wrap,
+                Text = "Switches, choices and remembered layout go back to their defaults. Your files, hidden games, the SteamGridDB key " +
+                       "and everything installed in games stay as they are. Test builds and ANR stay allowed while a game uses them."
+            },
+            PrimaryButtonText = "Reset", CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Close
+        });
+        if (answer != ContentDialogResult.Primary) return;
+        var s = AppServices.Settings.Current;
+        var fresh = new Core.Services.AppSettings();
+        s.AutoCheckUpdates = fresh.AutoCheckUpdates;
+        s.StartPage = fresh.StartPage;
+        s.CatalogUrl = fresh.CatalogUrl;
+        s.MeasureHotkey = fresh.MeasureHotkey;
+        s.MeasureSeconds = fresh.MeasureSeconds;
+        s.MeasureOverlay = fresh.MeasureOverlay;
+        s.OverlayCorner = fresh.OverlayCorner;
+        s.OverlayStyle = fresh.OverlayStyle;
+        s.OverlayOpacity = fresh.OverlayOpacity;
+        s.OverlayItems = null;
+        s.Fsr4ModelDefault = fresh.Fsr4ModelDefault;
+        s.TestBuildAutoUpdate = fresh.TestBuildAutoUpdate;
+        s.StoreAutoUpdate = fresh.StoreAutoUpdate;
+        s.OpenSections = new();
+        s.SettingsCategory = "advanced";
+        if (GameUpdates.GamesOnTestBuild().Count == 0) s.OptiScalerTestBuilds = false;
+        if (StoreService.Games(Anr.ComponentId).Count == 0) s.AnrEnabled = false;
+        try { AppServices.Settings.Save(s); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        AppServices.RaiseEffectiveGpuChanged();
+        AppServices.Updates.NotifyChanged();
+        // The page is rebuilt from the saved settings.
+        RequestedCategory = "advanced";
+        Frame?.Navigate(typeof(SettingsPage));
+        Frame?.BackStack.Clear();
+    }
+
+    private void ScsKillerStore_Click(object sender, RoutedEventArgs e)
+    {
+        StorePage.RequestedEntry = "scskiller";
+        (App.MainAppWindow as MainWindow)?.ShowPage("store");
     }
 
     // ---------------- Experimental: ANR ----------------
@@ -135,7 +363,7 @@ public sealed partial class SettingsPage : Page
     {
         HiddenRows.Children.Clear();
         var hidden = AppServices.Settings.Current.HiddenGames.OrderBy(h => h.Value, StringComparer.CurrentCultureIgnoreCase).ToList();
-        HiddenExpander.Header = hidden.Count == 0 ? "Show hidden games (none)" : $"Show hidden games ({hidden.Count})";
+        HiddenExpander.Description = hidden.Count == 0 ? "None hidden." : $"{hidden.Count} hidden. They're still scanned; they just don't show up.";
         if (hidden.Count == 0)
         {
             HiddenRows.Children.Add(new TextBlock { Text = "No games are hidden.", FontSize = 12, Foreground = Brush("SubtleTextBrush") });
@@ -280,17 +508,38 @@ public sealed partial class SettingsPage : Page
                 });
             }
             row.Children.Add(results);
-            (kind == UserFileKind.DlssNr ? UserFileRows : AdvancedFileRows).Children.Add(new Border
+            // The title is the card's label; the rest of the row (state, buttons, search) goes under it.
+            texts.Children.RemoveAt(0);
+            var card = new Helpers.SettingsCard
             {
-                CornerRadius = new CornerRadius(8),
-                Padding = new Thickness(16, 12, 16, 12),
-                Background = Brush("CardSurfaceBrush"),
-                BorderBrush = Brush("HairlineBrush"),
-                BorderThickness = new Thickness(1),
-                Child = row
-            });
+                Header = title, Description = UsedFor(kind), Wide = true, Action = row,
+                Keywords = $"{UserFileStore.FileNameFor(kind)} file user dlss5 fsr4 modified"
+            };
+            (AppliesHere(kind) ? UserFileRows : AdvancedFileRows).Children.Add(card);
             RenderSearch(kind);
         }
+        AdvancedFilesExpander.Visibility = AdvancedFileRows.Children.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        AdvancedFilesExpander.Description = AdvancedFileRows.Children.Count == 1 ? "1 file for other graphics cards." : $"{AdvancedFileRows.Children.Count} files for other graphics cards.";
+    }
+
+    private static string UsedFor(UserFileKind kind) => kind switch
+    {
+        UserFileKind.DlssNr => "NVIDIA's DLSS 5 file, for the DLSS 5 build.",
+        UserFileKind.Fsr4Int8 => "Modified FSR 4 file for cards without official FSR 4.",
+        _ => "Modified FSR 4 file."
+    };
+
+    /// <summary>Whether a file is used with this PC's card (or the pretend one): the rest goes under "Not used on this PC".</summary>
+    private static bool AppliesHere(UserFileKind kind)
+    {
+        var gpu = AppServices.EffectiveGpu;
+        return kind switch
+        {
+            UserFileKind.DlssNr => gpu?.Vendor == GpuVendor.Nvidia,
+            UserFileKind.Fsr4Int8 or UserFileKind.Fsr411bInt8 => gpu?.Vendor == GpuVendor.Amd && gpu.Generation is not ("RDNA 4" or "RDNA 3")
+                                                               && AppServices.OfficialFsr4 != OfficialFsr4.Ready,
+            _ => true
+        };
     }
 
     /// <summary>
@@ -463,7 +712,7 @@ public sealed partial class SettingsPage : Page
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var texts = new StackPanel { Spacing = 1 };
-            texts.Children.Add(new TextBlock { Text = file.Path, FontSize = 12, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true });
+            texts.Children.Add(new TextBlock { Text = Helpers.ScreenText.FriendlyPath(file.Path), FontSize = 12, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true });
             texts.Children.Add(new TextBlock
             {
                 Text = $"Version {VersionText(kind, file.Version)} · Modified {file.Modified:d MMM yyyy HH:mm}",
@@ -546,8 +795,9 @@ public sealed partial class SettingsPage : Page
     {
         var picked = AppServices.Settings.Current.ScsKillerPath;
         var found = ScsKiller.Find();
-        ScsKillerText.Text = found is null ? "Not found. Install it, or select SCSKiller.exe if it's somewhere else."
-            : picked is { Length: > 0 } && found == picked ? $"Using {picked}" : $"Found in {ScsKiller.DefaultFolder}";
+        ScsKillerText.Text = found is null ? "Not found. Get it in the Store, or select SCSKiller.exe if you installed it yourself."
+            : picked is { Length: > 0 } && found == picked ? $"Using the SCSKiller.exe you selected ({Helpers.ScreenText.FriendlyPath(Path.GetDirectoryName(picked)!)})."
+            : ScsKiller.FromStore ? "Using the copy from the Upscaler Store (in Upshift's folder)." : "Found where SCSKiller's installer puts it.";
         ClearScsKillerButton.IsEnabled = picked is { Length: > 0 };
     }
 
@@ -598,7 +848,7 @@ public sealed partial class SettingsPage : Page
             settings.TestBuildsNoticeShown = true;
         }
         settings.OptiScalerTestBuilds = TestBuildsSwitch.IsOn;
-        TestBuildUpdateBox.IsEnabled = TestBuildsSwitch.IsOn;
+        TestBuildUpdateCard.Visibility = TestBuildsSwitch.IsOn ? Visibility.Visible : Visibility.Collapsed;
         AppServices.Settings.Save(settings);
         AppServices.RaiseEffectiveGpuChanged();   // option panels are rebuilt, so the version picker appears or goes
         if (TestBuildsSwitch.IsOn)

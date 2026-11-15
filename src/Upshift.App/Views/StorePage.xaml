@@ -36,8 +36,10 @@
                 <ComboBoxItem Content="Installs into a game" Tag="recipe" />
                 <ComboBoxItem Content="Runs the author's setup" Tag="author-setup" />
                 <ComboBoxItem Content="You supply the file" Tag="user-supplied" />
+                <ComboBoxItem Content="App" Tag="app" />
+                <ComboBoxItem Content="Driver feature" Tag="driver-feature" />
                 <ComboBoxItem Content="Built into Upshift" Tag="builtin" />
-                <ComboBoxItem Content="Link only" Tag="link-only" />
+                <ComboBoxItem Content="Not installable yet" Tag="link-only" />
             </ComboBox>
             <TextBox x:Name="SearchBox" Grid.Column="3" Header="Search" PlaceholderText="Name, author, description…" TextChanged="Search_Changed"
                      AutomationProperties.Name="Search the store" />

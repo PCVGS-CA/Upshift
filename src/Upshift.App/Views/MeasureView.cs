@@ -258,7 +258,7 @@ public sealed class MeasureView : UserControl
             AppServices.Settings.Save(s);
         };
         var change = new HyperlinkButton { Content = "Choose what it shows", Padding = new Thickness(0), VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 6) };
-        change.Click += (_, _) => (App.MainAppWindow as MainWindow)?.ShowPage("settings");
+        change.Click += (_, _) => { SettingsPage.RequestedCategory = "measure"; (App.MainAppWindow as MainWindow)?.ShowPage("settings"); };
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16, Children = { toggle, change } };
         var panel = new StackPanel { Spacing = 2, Children = { row, Subtle($"Live FPS in a corner of the game. {Measurement.OverlayKeyName} hides it.") } };
         // Said in full (not shortened to a tooltip): it answers "why isn't it in my video?".

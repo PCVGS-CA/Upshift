@@ -38,6 +38,8 @@ public sealed class InstallPlan
     public string? StoreEntryJson { get; set; }
     public string? StoreEntryId { get; set; }
     public Dictionary<string, string> StoreSources { get; set; } = new();
+    /// <summary>Store recipes' user-file steps: the file name → the user's copy, kept inside Upshift's data folder.</summary>
+    public Dictionary<string, string> StoreUserFiles { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public StoreContext? StoreContext { get; set; }
     /// <summary>The name OptiScaler.dll is installed as, e.g. dxgi.dll (install only).</summary>
     public string? ProxyName { get; set; }

@@ -74,6 +74,26 @@ public static partial class OptiScalerInstaller
     public const string StoreRecordName = "store.json";
     private const string StoreBackupFolder = "store-backup";
     private static readonly string[] NvidiaSigner = { "NVIDIA Corporation" };
+    private static readonly Dictionary<string, string[]> VendorSigners = new()
+    {
+        ["nvidia"] = NvidiaSigner, ["amd"] = new[] { "Advanced Micro Devices, Inc.", "Advanced Micro Devices Inc." }, ["intel"] = new[] { "Intel Corporation" }
+    };
+
+    private static string VendorName(string s) => s switch { "nvidia" => "NVIDIA", "amd" => "AMD", _ => "Intel" };
+
+    /// <summary>Why a file the user chose for a user-file step isn't accepted, or null. Name, then the listed hashes or the signer.</summary>
+    public static string? UserFileProblem(RecipeStep step, string path)
+    {
+        if (!File.Exists(path)) return $"{step.FileName} wasn't found.";
+        if (!Path.GetFileName(path).Equals(step.FileName, StringComparison.OrdinalIgnoreCase)) return $"Choose a file called {step.FileName}.";
+        var hashes = step.Sha256s ?? new();
+        if (hashes.Count == 0 && step.Signer is null) return null;
+        if (hashes.Count > 0 && hashes.Contains(Sha256(path), StringComparer.OrdinalIgnoreCase)) return null;
+        if (step.Signer is { } signer && VendorSigners.TryGetValue(signer, out var names) && SignatureCheck.Problem(path, names) is null) return null;
+        return step.Signer is null
+            ? $"This {step.FileName} isn't one of the copies the project lists (SHA-256 differs)."
+            : $"This {step.FileName} isn't signed by {VendorName(step.Signer)} and isn't one of the copies the project lists.";
+    }
 
     public static string StoreRecordPath(string target) => Path.Combine(target, StateFolder, StoreRecordName);
 
@@ -156,6 +176,16 @@ public static partial class OptiScalerInstaller
         if (StoreRequirementProblem(entry, target, plan.StoreContext ?? new()) is { } unmet) return Refuse(log, unmet);
         foreach (var source in plan.StoreSources.Values)
             if (!IsUnder(source, dataDir)) return Refuse(log, "The downloaded files aren't in Upshift's folder.");
+        foreach (var step in (entry.Recipe ?? new()).Where(s => s.Type == "user-file"))
+        {
+            if (!plan.StoreUserFiles.TryGetValue(step.FileName!, out var chosen))
+            {
+                if (step.Optional) continue;
+                return Refuse(log, $"Choose your {step.FileName} first.");
+            }
+            if (!IsUnder(chosen, dataDir)) return Refuse(log, $"Your {step.FileName} isn't in Upshift's folder.");
+            if (UserFileProblem(step, chosen) is { } why) return Refuse(log, why);
+        }
         if (entry.Type == StoreTypes.UserSupplied && (plan.AddFileFrom is null || !File.Exists(plan.AddFileFrom)
                 || !Path.GetFileName(plan.AddFileFrom).Equals(entry.UserFile!.FileName, StringComparison.OrdinalIgnoreCase)))
             return Refuse(log, $"Choose your {entry.UserFile?.FileName} first.");
@@ -233,6 +263,14 @@ public static partial class OptiScalerInstaller
                         SetIni(path, step.Section!, step.Key!, places.Value(step.Value!), target, dataDir, entry, installed, undo, log);
                         break;
                     }
+                    case "user-file":
+                    {
+                        // The user's own file (NVIDIA's, or a modified one): checked above, copied like a copy step, never downloaded.
+                        if (!plan.StoreUserFiles.TryGetValue(step.FileName!, out var chosen)) break;   // optional, not chosen
+                        PutFile(chosen, Path.Combine(places.Resolve(step.To!), step.FileName!), target, dataDir, entry, installed, undo, log, userFile: true);
+                        log.Write($"  your {step.FileName} copied in");
+                        break;
+                    }
                     case "message":
                         installed.Message = installed.Message is null ? step.Text : installed.Message + " " + step.Text;
                         break;
@@ -292,7 +330,9 @@ public static partial class OptiScalerInstaller
             try { to = places.Resolve(step.To!); } catch (InvalidOperationException) { continue; }
             foreach (var keep in step.Keep!)
             {
-                var rel = Path.GetRelativePath(target, Path.Combine(to, keep));
+                // A copy of one file keeps that file when "keep" names it; a folder copy keeps paths inside it.
+                var full = Path.GetFileName(to).Equals(keep, StringComparison.OrdinalIgnoreCase) && !Directory.Exists(to) ? to : Path.Combine(to, keep);
+                var rel = Path.GetRelativePath(target, full);
                 if (old.Files.FirstOrDefault(f => f.Path.Equals(rel, StringComparison.OrdinalIgnoreCase)) is { } file) yield return file;
             }
         }

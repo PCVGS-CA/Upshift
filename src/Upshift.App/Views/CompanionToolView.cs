@@ -23,7 +23,9 @@ public sealed class CompanionToolView : UserControl
         {
             if (ScsKiller.Find() is null)
             {
-                await Windows.System.Launcher.LaunchUriAsync(new Uri(ScsKiller.ReleasesUrl));
+                // Got in the Upscaler Store (kept in Upshift's folder).
+                StorePage.RequestedEntry = "scskiller";
+                (App.MainAppWindow as MainWindow)?.ShowPage("store");
                 return;
             }
             var problem = ScsKiller.Open();
@@ -56,7 +58,7 @@ public sealed class CompanionToolView : UserControl
         var found = ScsKiller.Find() is not null;
         _button.Content = found ? "Open SCSKiller" : "Get SCSKiller";
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_button, (string)_button.Content);
-        ToolTipService.SetToolTip(_button, found ? "Starts SCSKiller" : ScsKiller.ReleasesUrl);
+        ToolTipService.SetToolTip(_button, found ? "Starts SCSKiller" : "Opens SCSKiller in the Upscaler Store");
     }
 
     private static Brush Res(string key) => (Brush)Application.Current.Resources[key];

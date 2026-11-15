@@ -3,6 +3,7 @@ using Upshift.Core.Components;
 using Upshift.Core.Install;
 using Upshift.Core.Models;
 using Upshift.Core.Store;
+using Upshift.Core.UserFiles;
 
 namespace Upshift.App.Services;
 
@@ -60,17 +61,136 @@ public static class StoreService
     {
         // A download with a fixed tag and a SHA-256 (OptiPatcher): checked against that too, besides GitHub's digest.
         var step = entry.Recipe?.FirstOrDefault(s => s.Type == "download" && s.Id == downloadId);
+        // Only the paths the recipe's extract step names are unpacked; NVIDIA's own and modified files never are.
+        var extract = entry.Recipe?.FirstOrDefault(s => s.Type == "extract" && s.From == downloadId);
         return new()
         {
             Id = $"store-{entry.Id}-{downloadId}", Name = entry.Name, Kind = "store", Repo = RepoOf(entry), AssetPattern = asset, RequireDigest = true,
-            PinnedVersion = step?.Sha256 is not null ? step.Tag : null, PinnedSha256 = step?.Sha256
+            PinnedVersion = step?.Sha256 is not null ? step.Tag : null, PinnedSha256 = step?.Sha256,
+            KeepPaths = extract?.Only, SkipNeverDownloaded = true
         };
     }
 
-    private static IEnumerable<(string Id, string Asset, string Tag)> Downloads(StoreEntry entry) =>
-        entry.Type == StoreTypes.AuthorSetup && entry.Setup is { } s
-            ? new[] { ("setup", s.Asset, s.Tag) }
-            : (entry.Recipe ?? new()).Where(x => x.Type == "download").Select(x => (x.Id!, x.Asset!, x.Tag!));
+    public static IEnumerable<(string Id, string Asset, string Tag)> Downloads(StoreEntry entry) =>
+        entry.Type == StoreTypes.AuthorSetup && entry.Setup is { } s ? new[] { ("setup", s.Asset, s.Tag) }
+        : entry.Type == StoreTypes.App && entry.App is { Asset: { } a } app ? new[] { ("app", a, app.Tag) }
+        : (entry.Recipe ?? new()).Where(x => x.Type == "download").Select(x => (x.Id!, x.Asset!, x.Tag!));
+
+    /// <summary>Whether every download the entry needs is already in Upshift's folder (any version for "latest").</summary>
+    public static bool Downloaded(StoreEntry entry) => Downloads(entry).All(d =>
+    {
+        var component = Component(entry, d.Id, d.Asset);
+        return d.Tag == "latest" ? AppServices.Components.Downloaded(component).Any() : AppServices.Components.TryGetCached(component, d.Tag) is not null;
+    });
+
+    /// <summary>Downloads what the entry needs now (the Store's "Download" before adding it to a game).</summary>
+    public static async Task DownloadAsync(StoreEntry entry, IProgress<string>? progress) => await EnsureAsync(entry, null, progress);
+
+    // ---------------- user files (a recipe's user-file steps) ----------------
+
+    public static IEnumerable<RecipeStep> UserFileSteps(StoreEntry entry) => (entry.Recipe ?? new()).Where(s => s.Type == "user-file");
+
+    /// <summary>Upshift's copy of the user's file for this entry (data\store-user\&lt;id&gt;), so updates can put it back.</summary>
+    public static string KeptUserFile(StoreEntry entry, RecipeStep step) => Path.Combine(AppServices.DataDir, "store-user", entry.Id, step.FileName!);
+
+    /// <summary>The user's file for the step: Upshift's kept copy, or the DLSS 5 file from Settings > Your files (copied in when it passes).</summary>
+    public static string? UserFileFor(StoreEntry entry, RecipeStep step)
+    {
+        var kept = KeptUserFile(entry, step);
+        if (File.Exists(kept) && OptiScalerInstaller.UserFileProblem(step, kept) is null) return kept;
+        if (step.FileName!.Equals(UserFileStore.FileNameFor(UserFileKind.DlssNr), StringComparison.OrdinalIgnoreCase)
+            && AppServices.UserFiles.Get(UserFileKind.DlssNr) is { } settingsFile && File.Exists(settingsFile.Path)
+            && OptiScalerInstaller.UserFileProblem(step, settingsFile.Path) is null)
+            return settingsFile.Path;
+        return null;
+    }
+
+    /// <summary>Checks the chosen file and keeps a copy for the entry. Returns null, or why it wasn't accepted.</summary>
+    public static string? SetUserFile(StoreEntry entry, RecipeStep step, string path)
+    {
+        if (OptiScalerInstaller.UserFileProblem(step, path) is { } why) return why;
+        var kept = KeptUserFile(entry, step);
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(kept)!);
+            if (!Path.GetFullPath(path).Equals(Path.GetFullPath(kept), StringComparison.OrdinalIgnoreCase)) File.Copy(path, kept, true);
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return Helpers.ScreenText.Clean(ex.Message); }
+    }
+
+    /// <summary>The user files for a plan, each copied into Upshift's folder first (the installer and its UAC helper accept only those).</summary>
+    private static Dictionary<string, string> UserFilesForPlan(StoreEntry entry)
+    {
+        var files = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var step in UserFileSteps(entry))
+        {
+            if (UserFileFor(entry, step) is not { } path) continue;
+            var kept = KeptUserFile(entry, step);
+            if (!path.Equals(kept, StringComparison.OrdinalIgnoreCase)) SetUserFile(entry, step, path);
+            if (File.Exists(kept)) files[step.FileName!] = kept;
+        }
+        return files;
+    }
+
+    // ---------------- apps (kept in data\apps\<id>) ----------------
+
+    public static StoreAppRecord? AppInstalled(StoreEntry entry) => StoreApps.Installed(AppServices.DataDir, entry.Id);
+
+    /// <summary>"Get" / "Update": the newest release (or the entry's tag) into data\apps\&lt;id&gt;. Returns null, or why not.</summary>
+    public static async Task<string?> GetAppAsync(StoreEntry entry, IProgress<string>? progress)
+    {
+        if (entry.App?.SteamAppId is not null) return "This one comes from Steam.";
+        try
+        {
+            var (sources, version, released) = await EnsureAsync(entry, null, progress);
+            progress?.Report($"Putting {entry.Name} in Upshift's folder…");
+            var problem = await Task.Run(() => StoreApps.Install(AppServices.DataDir, entry, sources["app"], version, released));
+            if (problem is null) AppChanged?.Invoke(entry.Id);
+            return problem is null ? null : Helpers.ScreenText.Clean(problem);
+        }
+        catch (ComponentDownloadException ex) { return Helpers.ScreenText.Clean(ex.Message); }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException) { return Helpers.ScreenText.Clean(ex.Message); }
+    }
+
+    public static string? RemoveApp(StoreEntry entry)
+    {
+        var problem = StoreApps.Remove(AppServices.DataDir, entry.Id);
+        if (problem is null) AppChanged?.Invoke(entry.Id);
+        return problem is null ? null : Helpers.ScreenText.Clean(problem);
+    }
+
+    public static string? OpenApp(StoreEntry entry)
+    {
+        if (entry.App?.SteamAppId is { } steam)
+        {
+            var installed = Core.Discovery.SteamSource.AppInstalled(steam);
+            return LaunchUri(installed ? $"steam://rungameid/{steam}" : $"steam://store/{steam}", entry.Repo);
+        }
+        return StoreApps.Open(AppServices.DataDir, entry.Id) is { } why ? Helpers.ScreenText.Clean(why) : null;
+    }
+
+    /// <summary>A driver feature's "Open": the vendor's app when it's installed, else the vendor's page.</summary>
+    public static string? OpenDriverApp(StoreEntry entry)
+    {
+        if (entry.Driver is { } d && DriverApps.Find(d.Vendor) is { } exe)
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = true })?.Dispose(); return null; }
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { }
+        return LaunchUri(entry.Repo, null);
+    }
+
+    private static string? LaunchUri(string uri, string? fallback)
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(uri) { UseShellExecute = true })?.Dispose(); return null; }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            if (fallback is not null && Uri.TryCreate(fallback, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps) return LaunchUri(fallback, null);
+            return Helpers.ScreenText.Clean(ex.Message);
+        }
+    }
+
+    /// <summary>An app was added, updated or removed (pages redraw their buttons).</summary>
+    public static event Action<string>? AppChanged;
 
     /// <summary>The newest regular release of the entry's repo with a matching asset that GitHub gives a SHA-256 for.</summary>
     public static async Task<ReleaseInfo?> NewestAsync(StoreEntry entry, string asset, bool fromCache = false)
@@ -119,6 +239,7 @@ public static class StoreService
     private static async Task<InstallResult> AddInGateAsync(StoreEntry entry, GameInfo game, IProgress<string>? progress, string? version, string? userFile)
     {
         if (WhyNot(entry, game) is { } why) return Fail(why);
+        if (UserFileSteps(entry).FirstOrDefault(s => !s.Optional && UserFileFor(entry, s) is null) is { } missing) return Fail($"Choose your {missing.FileName} first.");
         if (AppServices.PretendGpu is not null) return Fail("A pretend graphics card is set in Settings, so nothing is installed. Turn it off first.");
         if (entry.Type == StoreTypes.UserSupplied)
         {
@@ -141,7 +262,8 @@ public static class StoreService
             Operation = entry.Type == StoreTypes.AuthorSetup ? InstallOperation.StoreSetup : InstallOperation.StoreAdd,
             GameId = game.Id, GameName = game.Name, TargetDir = game.TargetDir!, ComponentName = entry.Name,
             StoreEntryJson = System.Text.Json.JsonSerializer.Serialize(entry, CatalogLoader.JsonOptions), StoreEntryId = entry.Id,
-            StoreSources = sources, Version = tags, Released = released, StoreContext = Context(game), AddFileFrom = userFile
+            StoreSources = sources, Version = tags, Released = released, StoreContext = Context(game), AddFileFrom = userFile,
+            StoreUserFiles = UserFilesForPlan(entry)
         });
     }
 
@@ -272,19 +394,27 @@ public static class StoreService
     {
         var settings = AppServices.Settings.Current;
         var ids = AppServices.Library.Current.SelectMany(InGame).Select(i => i.EntryId).Distinct().ToList();
-        if (ids.Count == 0) return;
+        var apps = Store.Entries.Where(e => e.Type == StoreTypes.App && e.App is { Asset: not null, Tag: "latest" } && AppInstalled(e) is not null).ToList();
+        if (ids.Count == 0 && apps.Count == 0) return;
         foreach (var id in ids)
             if (Store.Find(id) is { Type: StoreTypes.Recipe } entry && Downloads(entry).ToList() is { Count: 1 } list && list[0].Tag == "latest"
                 && await NewestAsync(entry, list[0].Asset) is { } newest)
                 NewestSeen[id] = newest;
+        foreach (var app in apps)
+            if (await NewestAsync(app, app.App!.Asset!) is { } newest) NewestSeen[app.Id] = newest;
         settings.StoreLastCheckUtc = DateTime.UtcNow;
         try { AppServices.Settings.Save(settings); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         var behind = Behind();
-        if (behind.Count == 0) return;
+        var appsBehind = AppsBehind();
+        if (behind.Count == 0 && appsBehind.Count == 0) return;
         if (settings.StoreAutoUpdate) await ApplyAsync();
         else
+        {
             foreach (var group in behind.GroupBy(b => b.Entry.Id))
                 Notice?.Invoke($"{group.First().Entry.Name} {NewestSeen[group.Key].Tag} is available: {Anr.NotesLine(NewestSeen[group.Key].Notes)}", true);
+            foreach (var app in appsBehind)
+                Notice?.Invoke($"{app.Name} {NewestSeen[app.Id].Tag} is available: {Anr.NotesLine(NewestSeen[app.Id].Notes)}", true);
+        }
     }
 
     private static List<(GameInfo Game, StoreEntry Entry, StoreInstalled Installed)> Behind() =>
@@ -294,11 +424,21 @@ public static class StoreService
                         && Store.Find(x.Installed.EntryId) is not null && !x.Game.HasAntiCheat)
             .Select(x => (x.Game, Store.Find(x.Installed.EntryId)!, x.Installed)).ToList();
 
+    /// <summary>Apps in Upshift's folder with a newer release seen.</summary>
+    public static List<StoreEntry> AppsBehind() =>
+        Store.Entries.Where(e => e.Type == StoreTypes.App && AppInstalled(e) is { } r && NewestSeen.TryGetValue(e.Id, out var n) && n.Tag != r.Version
+                                 && (r.Released is null || n.Published > r.Released)).ToList();
+
     /// <summary>"Update now", or the automatic update: every game behind and not running; running games wait for a later tick.</summary>
     public static async Task ApplyAsync()
     {
         var updated = new Dictionary<string, List<string>>();
         var waiting = new List<string>();
+        foreach (var app in AppsBehind())
+        {
+            if (StoreApps.Running(AppServices.DataDir, app.Id) is not null) { waiting.Add(app.Name); continue; }
+            if (await GetAppAsync(app, null) is null) Notice?.Invoke($"{app.Name} updated to {NewestSeen[app.Id].Tag}: {Anr.NotesLine(NewestSeen[app.Id].Notes)}", false);
+        }
         foreach (var (game, entry, _) in Behind())
         {
             if (OptiScalerInstaller.RunningFrom(game.TargetDir!).Count > 0) { waiting.Add(game.Name); continue; }

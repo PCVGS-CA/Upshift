@@ -36,6 +36,25 @@ public sealed partial class MainWindow : Window
         TitleBarLogo.Source = new Microsoft.UI.Xaml.Media.Imaging.SvgImageSource(new Uri(Path.Combine(assets, "Upshift.svg")));
 
         NavigateTo(typeof(LibraryPage));
+#if DEBUG
+        // Test only: "snap-request.txt" in the (throwaway) data folder names a PNG to render the window's content into, for
+        // screenshots where the desktop capture of a WinUI window comes out white.
+        var snapTimer = _snapTimer = DispatcherQueue.CreateTimer();
+        snapTimer.Interval = TimeSpan.FromMilliseconds(500);
+        snapTimer.Tick += async (_, _) =>
+        {
+            var request = Path.Combine(AppServices.DataDir, "snap-request.txt");
+            if (!File.Exists(request)) return;
+            var target = File.ReadAllText(request).Trim();
+            File.Delete(request);
+            var problem = Content is UIElement root ? await Helpers.ImageExport.RenderToFileAsync(root, target) : "no content";
+            File.WriteAllText(Path.Combine(AppServices.DataDir, "snap-done.txt"), problem ?? "ok");
+        };
+        snapTimer.Start();
+#endif
+        // Settings > General > "Page at start-up".
+        if (AppServices.Settings.Current.StartPage is "updates" or "store")
+            DispatcherQueue.TryEnqueue(() => ShowPage(AppServices.Settings.Current.StartPage));
         // Back from a game: the Library reads OptiScaler's log again.
         Activated += (_, e) => { if (e.WindowActivationState != WindowActivationState.Deactivated) AppServices.RaiseWindowActivated(); };
         _ = ShowGpuAsync();
@@ -115,6 +134,10 @@ public sealed partial class MainWindow : Window
         catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or InvalidOperationException) { }
         finally { _thisPcOpen = false; }
     }
+
+#if DEBUG
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _snapTimer;   // kept, or it's collected and stops
+#endif
 
     private bool _appUpdateBarDismissed;
 

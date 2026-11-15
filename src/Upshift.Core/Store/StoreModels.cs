@@ -32,9 +32,11 @@ public sealed class StoreEntry
     public List<string> Apis { get; set; } = new();
     /// <summary>Stable, Beta or Experimental.</summary>
     public string Status { get; set; } = "Experimental";
-    /// <summary>recipe, author-setup, user-supplied, link-only or builtin.</summary>
+    /// <summary>recipe, author-setup, user-supplied, app, driver-feature, link-only or builtin.</summary>
     public string Type { get; set; } = "link-only";
     public string? Notes { get; set; }
+    /// <summary>What a game itself must have: "dlss-fg" (DLSS frame generation in its files). Older copies ignore this field.</summary>
+    public List<string>? GameNeeds { get; set; }
     /// <summary>Link-only entries: "driver" puts it under Driver features (a setting in the graphics driver's own app); otherwise Other projects.</summary>
     public string? Section { get; set; }
     /// <summary>builtin: the app page it opens (<see cref="StoreTypes.Builtins"/>).</summary>
@@ -45,7 +47,12 @@ public sealed class StoreEntry
     public AuthorSetupSpec? Setup { get; set; }
     /// <summary>user-supplied: the file the user picks and where it goes.</summary>
     public UserSuppliedSpec? UserFile { get; set; }
+    /// <summary>app: a standalone tool kept in Upshift's folder (data\apps\&lt;id&gt;), or a Steam app.</summary>
+    public AppSpec? App { get; set; }
+    /// <summary>driver-feature: which vendor's app, and how to turn the feature on.</summary>
+    public DriverFeatureSpec? Driver { get; set; }
 
+    /// <summary>Goes into games ("Add to a game").</summary>
     [JsonIgnore] public bool Installable => Type is StoreTypes.Recipe or StoreTypes.AuthorSetup or StoreTypes.UserSupplied;
 }
 
@@ -79,6 +86,23 @@ public sealed class RecipeStep
     public string? To { get; set; }
     /// <summary>copy: files (relative to To) the user may edit; on a version change their edited copy is kept.</summary>
     public List<string>? Keep { get; set; }
+    /// <summary>
+    /// extract: only these paths inside the archive (a file, or a folder ending in "/") are unpacked, keeping their folders.
+    /// Files Upshift never downloads (NVIDIA's and modified files) are skipped whatever this says.
+    /// </summary>
+    public List<string>? Only { get; set; }
+
+    // user-file: the user chooses FileName (e.g. nvngx_dlssnr.dll); it's checked (Sha256s / Signer when given) and copied to To.
+    /// <summary>user-file: the file's name; the chosen file must have it.</summary>
+    public string? FileName { get; set; }
+    /// <summary>user-file: accepted SHA-256 values (any of them), when the project lists them.</summary>
+    public List<string>? Sha256s { get; set; }
+    /// <summary>user-file: nvidia, amd or intel: a file with that vendor's valid signature is accepted too.</summary>
+    public string? Signer { get; set; }
+    /// <summary>user-file: the add-on also works without it (the step is skipped when none is chosen).</summary>
+    public bool Optional { get; set; }
+    /// <summary>user-file: where to get it (shown with "Choose file").</summary>
+    public string? Link { get; set; }
 
     // rename: File = a path the recipe copied; Name = the new file name (may be {ProxyName}: the name OptiScaler is loaded as).
     public string? File { get; set; }
@@ -118,19 +142,50 @@ public sealed class UserSuppliedSpec
     public string? Link { get; set; }
 }
 
+public sealed class AppSpec
+{
+    /// <summary>The release asset (regex) and tag ("latest" or a tag) from the entry's repo: a .zip/.7z (unpacked) or an .exe.</summary>
+    public string? Asset { get; set; }
+    public string Tag { get; set; } = "latest";
+    /// <summary>The program "Open" starts, relative to the app's folder. Never an installer or a script.</summary>
+    public string? Run { get; set; }
+    /// <summary>A Steam app instead of a download: "Get on Steam" / "Open" through Steam.</summary>
+    public int? SteamAppId { get; set; }
+}
+
+public sealed class DriverFeatureSpec
+{
+    /// <summary>nvidia, amd or intel: whose app "Open" starts (the NVIDIA app, AMD Adrenalin, Intel Graphics Software).</summary>
+    public string Vendor { get; set; } = "";
+    /// <summary>One or two lines: where the switch is.</summary>
+    public string HowTo { get; set; } = "";
+}
+
 public static class StoreTypes
 {
-    public const string Recipe = "recipe", AuthorSetup = "author-setup", UserSupplied = "user-supplied", LinkOnly = "link-only", Builtin = "builtin";
-    public static readonly string[] All = { Recipe, AuthorSetup, UserSupplied, LinkOnly, Builtin };
+    public const string Recipe = "recipe", AuthorSetup = "author-setup", UserSupplied = "user-supplied", LinkOnly = "link-only", Builtin = "builtin",
+        App = "app", DriverFeature = "driver-feature";
+    public static readonly string[] All = { Recipe, AuthorSetup, UserSupplied, App, DriverFeature, LinkOnly, Builtin };
     public static readonly string[] Statuses = { "Stable", "Beta", "Experimental" };
-    public static readonly string[] Steps = { "download", "extract", "copy", "rename", "ini-set", "requires", "message" };
+    public static readonly string[] Steps = { "download", "extract", "copy", "rename", "ini-set", "user-file", "requires", "message" };
     public static readonly string[] Builtins = { "optiscaler", "testbuilds", "upscaler-files", "dlss5", "helixsr", "amd-fsr4" };
     public const string DriverSection = "driver";
 
-    /// <summary>The store page's sections: Managed by Upshift (builtin, recipe, user-supplied, author setup), Driver features, Other projects.</summary>
-    public static string SectionOf(StoreEntry e) =>
-        e.Type != LinkOnly ? "Managed by Upshift" : e.Section == DriverSection ? "Driver features" : "Other projects";
-    public static readonly string[] Sections = { "Managed by Upshift", "Driver features", "Other projects" };
+    public const string Managed = "Managed by Upshift", Apps = "Apps", Drivers = "Driver features", NotYet = "Not installable yet";
+
+    /// <summary>
+    /// The store page's sections: Managed by Upshift (builtin, recipes, user-supplied files, author setups), Apps, Driver features,
+    /// and "Not installable yet" (link-only: no downloadable release), collapsed at the bottom. A link-only entry marked
+    /// "section": "driver" (store.json for 1.7/1.8) counts as a driver feature without its Open button.
+    /// </summary>
+    public static string SectionOf(StoreEntry e) => e.Type switch
+    {
+        App => Apps,
+        DriverFeature => Drivers,
+        LinkOnly => e.Section == DriverSection ? Drivers : NotYet,
+        _ => Managed
+    };
+    public static readonly string[] Sections = { Managed, Apps, Drivers, NotYet };
     public static readonly string[] Apis = { "DX12", "Vulkan", "DX11" };
 
     public static string Label(string type) => type switch
@@ -138,7 +193,9 @@ public static class StoreTypes
         Recipe => "Installs into a game",
         AuthorSetup => "Runs the author's setup",
         UserSupplied => "You supply the file",
-        LinkOnly => "Link only",
+        App => "App",
+        DriverFeature => "Driver feature",
+        LinkOnly => "Not installable yet",
         Builtin => "Built into Upshift",
         _ => type
     };

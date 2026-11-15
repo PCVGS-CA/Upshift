@@ -515,7 +515,11 @@ public sealed partial class LibraryViewModel : ObservableObject
         StoreService.Store.Find(OptiPatcher.ComponentId) is not null || AppServices.Catalog.Addons.Any(a => a.Id == OptiPatcher.ComponentId);
 
     public Task<InstallResult?> InstallOptiScalerAsync(GameCardViewModel card, CachedComponent component, string proxyName, InstallRestore? restore = null) =>
-        RunInstallAsync(card, new InstallPlan
+        RunInstallAsync(card, InstallPlanFor(card, component, proxyName, restore), "Installing OptiScaler…");
+
+    /// <summary>The plan a Library install uses (also the Store's Set up): the suggested upscaler, the log, the FSR 4 model default, restored settings.</summary>
+    public static InstallPlan InstallPlanFor(GameCardViewModel card, CachedComponent component, string proxyName, InstallRestore? restore) =>
+        new InstallPlan
         {
             Operation = InstallOperation.Install,
             GameId = card.Info.Id,
@@ -536,7 +540,7 @@ public sealed partial class LibraryViewModel : ObservableObject
             RestoreSettingsFrom = restore?.RestoreFrom,
             RestoreFromLeftover = restore?.RestoreFromLeftover ?? false,
             RestoreDefaultsFrom = restore?.RestoreDefaultsFrom
-        }, "Installing OptiScaler…");
+        };
 
     private static List<IniSetting> SuggestedUpscalerSettings(GameCardViewModel card)
     {

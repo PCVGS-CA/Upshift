@@ -4,19 +4,23 @@ All notable changes to Upshift. Each release's section becomes its GitHub releas
 
 ## [1.8.0]
 
-The Upscaler Store covers every graphics card: driver features, more projects, and OptiPatcher.
+A Store you can install from, tidier Settings, and Updates for what's on your PC.
 
 ### New
 
-- Store sections: Managed by Upshift, Driver features (NVIDIA app DLSS override, AMD Adrenalin's FSR upgrade, Intel's XeSS 3 frame generation override) and Other projects.
-- Store entries for OptiScaler, DLSS/FSR/XeSS file updates and AMD's FSR 4 upgrade switch, which open Upshift's own pages.
-- More projects to read about: OpenNR Installer, OpenNR-ReShade, OpenNR-OptiScaler, OptiScaler NR PreSR MFG, dlssg-to-fsr3, Magpie and Lossless Scaling.
-- OptiPatcher is now a Store add-on (same file, folder and setting); games that already have it keep it.
+- The Upscaler Store installs: every entry has its main button (Open, Add to a game, Get, Get on Steam). Apps (SCSKiller, Magpie, OpenNR Installer) are kept in Upshift's own folder and open from there; nothing is installed in Windows. Driver features open your driver's app.
+- "Add to a game" shows what's missing on this PC and fixes it (turn on, allow, download, choose your file), then each game's status. Set up does a game's missing steps in one go, and Undo set-up puts everything back.
+- New add-ons: DittoSR (with an OptiScaler test build), OptiScaler NR PreSR MFG (your own DLSS 5 file for neural rendering), and OptiPatcher as a Store add-on.
+- HelixSR's setup and the DLSS 5 build's download are now in the Store.
+- Settings in categories (General, OptiScaler, Measure, Store & add-ons, Your files, Advanced) with a search box; one line of help per setting. New: page at start-up, open the logs folder, reset settings.
 
 ### Changes
 
-- ANR is listed as Beta and for every card; AMD-NR also for RX 6000 (needs AMD's HIP SDK); the DLSS 5 build is listed for RTX 40 and newer.
-- GTX 16 cards no longer count as RTX 20 for Store entries.
+- Updates lists only what's on this PC (OptiScaler and PresentMon always).
+- Projects without a usable release are in a collapsed "Not installable yet" section.
+- Store cards: short card tags on one line and no cut-off lines.
+- Files for other graphics cards are under "Not used on this PC" in Settings > Your files.
+- ANR is Beta and for every card; AMD-NR also on RX 6000; the DLSS 5 build for RTX 40 and newer. GTX 16 cards no longer count as RTX 20.
 
 ## [1.7.0] - 2026-11-15
 

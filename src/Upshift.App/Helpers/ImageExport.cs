@@ -50,5 +50,25 @@ public static class ImageExport
         }
     }
 
+    /// <summary>Renders an element straight to a PNG file (no dialog). Returns null, or why it failed.</summary>
+    public static async Task<string?> RenderToFileAsync(UIElement element, string path)
+    {
+        try
+        {
+            var target = new Microsoft.UI.Xaml.Media.Imaging.RenderTargetBitmap();
+            await target.RenderAsync(element);
+            var pixels = System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeBufferExtensions.ToArray(await target.GetPixelsAsync());
+            if (target.PixelWidth == 0 || target.PixelHeight == 0) return "nothing rendered";
+            using var file = File.Create(path);
+            using var stream = System.IO.WindowsRuntimeStreamExtensions.AsRandomAccessStream(file);
+            var encoder = await Windows.Graphics.Imaging.BitmapEncoder.CreateAsync(Windows.Graphics.Imaging.BitmapEncoder.PngEncoderId, stream);
+            encoder.SetPixelData(Windows.Graphics.Imaging.BitmapPixelFormat.Bgra8, Windows.Graphics.Imaging.BitmapAlphaMode.Premultiplied,
+                (uint)target.PixelWidth, (uint)target.PixelHeight, 96, 96, pixels);
+            await encoder.FlushAsync();
+            return null;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { return ex.Message; }
+    }
+
     public static string SafeName(string name) => string.Concat(name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '-' : c));
 }

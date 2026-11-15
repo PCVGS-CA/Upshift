@@ -189,14 +189,50 @@ public sealed partial class UpdatesPage : Page
                 LaterPanel.Children.Add(BuildUpscalerSourceRow(primary));
                 continue;
             }
+            // Things you have: OptiScaler and PresentMon always, anything else once it's on this PC (downloaded or used by a game).
+            // Getting the rest (the DLSS 5 build, AMD-NR, HelixSR…) is the Store's job.
+            if (!OnThisPc(primary, members)) continue;
             var panel = primary.Installable ? UsedNowPanel : LaterPanel;
             panel.Children.Add(BuildRow(primary, members));
             foreach (var bundled in all.Where(c => c.BundledIn == primary.Id))
                 panel.Children.Add(BuildBundledRow(bundled, primary));
         }
 
-        // HelixSR (experimental): a row of this page's own, showing the setup session (which runs independently of pages).
-        UsedNowPanel.Children.Add(new HelixSrRowView());
+        // HelixSR (experimental): its row once it's set up (or setting up); setting it up starts in the Store.
+        if (HelixSrSetupSession.Running || Core.Install.HelixSr.ReadState(AppServices.DataDir).Status != Core.Install.HelixSrStatus.NotSetUp)
+            UsedNowPanel.Children.Add(new HelixSrRowView());
+
+        // Store apps kept in Upshift's folder.
+        foreach (var app in StoreService.Store.Entries.Where(e => e.Type == Core.Store.StoreTypes.App && StoreService.AppInstalled(e) is not null))
+            UsedNowPanel.Children.Add(StoreAppRow(app));
+
+        var more = new HyperlinkButton { Content = "Get more in the Upscaler Store", Padding = new Thickness(0) };
+        AutomationName(more, "Get more in the Upscaler Store");
+        more.Click += (_, _) => (App.MainAppWindow as MainWindow)?.ShowPage("store");
+        UsedNowPanel.Children.Add(more);
+    }
+
+    private static readonly string[] AlwaysListed = { "optiscaler", "presentmon" };
+
+    /// <summary>A component is listed when it's always listed, downloaded (any member), or used by a game.</summary>
+    private static bool OnThisPc(CatalogComponent primary, List<CatalogComponent> members) =>
+        AlwaysListed.Contains(primary.Id) || members.Any(m => AppServices.Components.Downloaded(m).Any()) || GameUpdates.GamesOnComponent(primary.Id).Count > 0;
+
+    /// <summary>A Store app on this PC: its version, the newest seen, and where to manage it.</summary>
+    private static FrameworkElement StoreAppRow(Core.Store.StoreEntry entry)
+    {
+        var record = StoreService.AppInstalled(entry)!;
+        var newest = StoreService.NewestKnown(entry.Id);
+        var open = new Button { Content = newest is not null && newest.Tag != record.Version ? "Update in the Store" : "Open in the Store" };
+        AutomationName(open, $"{entry.Name} in the Store");
+        open.Click += (_, _) => { StorePage.RequestedEntry = entry.Id; (App.MainAppWindow as MainWindow)?.ShowPage("store"); };
+        var border = new Border
+        {
+            CornerRadius = new CornerRadius(8), Padding = new Thickness(16, 10, 16, 10), Background = Brush("CardSurfaceBrush"),
+            BorderBrush = Brush("HairlineBrush"), BorderThickness = new Thickness(1),
+            Child = RowGrid(NameCell(entry.Name), Cell(record.Version), Cell(newest?.Tag ?? "not checked yet"), open)
+        };
+        return border;
     }
 
     /// <summary>Each card's component with the ones shown on it (AMD-NR's runtime on AMD-NR's).</summary>

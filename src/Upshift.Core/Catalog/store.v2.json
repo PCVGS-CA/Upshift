@@ -1,0 +1,725 @@
+{
+  "schema": 1,
+  "updated": "2026-11-17T18:00Z",
+  "notes": "The Upscaler Store for Upshift 1.8+ (store.json stays frozen for 1.7.0). Fetched from main like catalog.v2.json, used when newer than the built-in copy. Every entry is checked when loaded (StoreCatalog.Problems); one that breaks a rule is left out. Types: recipe, author-setup (Experimental only), user-supplied, app, driver-feature, link-only (no usable release yet), builtin. Recipe steps: download, extract (\"only\" limits what's unpacked), copy, rename, ini-set, user-file, requires, message. Paths: {GameFolder}, {OptiScalerFolder}, {UpshiftData}\\<entry id>. Bump \"updated\" with every change.",
+  "entries": [
+    {
+      "id": "optiscaler",
+      "name": "OptiScaler",
+      "author": "OptiScaler team",
+      "repo": "https://github.com/optiscaler/OptiScaler",
+      "license": "GPL-3.0",
+      "description": "Lets a game that has DLSS, FSR or XeSS use any of the others, plus frame generation and more.",
+      "gpus": [],
+      "apis": [
+        "DX12",
+        "DX11",
+        "Vulkan"
+      ],
+      "status": "Stable",
+      "type": "builtin",
+      "builtin": "optiscaler",
+      "notes": "The stable release, installed per game from the Library with a backup of every file it touches; Uninstall puts the game back exactly."
+    },
+    {
+      "id": "optiscaler-test-builds",
+      "name": "OptiScaler test builds",
+      "author": "OptiScaler team",
+      "repo": "https://github.com/optiscaler/OptiScaler-nightly",
+      "license": "GPL-3.0",
+      "description": "The OptiScaler team's daily v10 builds, chosen per game next to Stable.",
+      "gpus": [],
+      "apis": [
+        "DX12",
+        "Vulkan",
+        "DX11"
+      ],
+      "status": "Beta",
+      "type": "builtin",
+      "builtin": "testbuilds",
+      "notes": "Allow them in Settings > OptiScaler, then pick Test build on a game's Upscaling tab. Needed for ANR and the FSR 4 model choice."
+    },
+    {
+      "id": "upscaler-files",
+      "name": "DLSS, FSR and XeSS file updates",
+      "author": "NVIDIA, AMD and Intel (official files)",
+      "repo": "https://github.com/PCVGS-CA/Upshift",
+      "license": "Each vendor's SDK licence",
+      "description": "Updates the DLSS, FSR and XeSS files a game ships with to newer official versions.",
+      "gpus": [],
+      "apis": [],
+      "status": "Stable",
+      "type": "builtin",
+      "builtin": "upscaler-files",
+      "notes": "Only vendor-signed files from NVIDIA's, AMD's and Intel's own GitHub repos, only where a swap is known to be safe. The game's originals are backed up; Restore puts them back."
+    },
+    {
+      "id": "dlss5-skynizz",
+      "name": "DLSS 5 build of OptiScaler (Skynizz)",
+      "author": "Skynizz",
+      "repo": "https://github.com/Skynizz/optiscaler-dlss5",
+      "license": "GPL-3.0",
+      "description": "An OptiScaler fork that adds DLSS 5 Neural Rendering with your own DLSS 5 file.",
+      "gpus": [
+        {
+          "vendor": "nvidia",
+          "generations": [
+            "Blackwell",
+            "Ada Lovelace"
+          ]
+        }
+      ],
+      "apis": [
+        "DX12"
+      ],
+      "status": "Experimental",
+      "type": "builtin",
+      "builtin": "dlss5",
+      "notes": "Needs NVIDIA's DLSS 5 file (nvngx_dlssnr.dll), which you supply in Settings. Switched per game on its Upscaling tab (More options > DLSS 5); Switch back returns the game to regular OptiScaler exactly."
+    },
+    {
+      "id": "helixsr",
+      "name": "HelixSR",
+      "author": "lonewolf0622",
+      "repo": "https://github.com/lonewolf0622/HelixSR",
+      "license": "Freeware, source not published (setup scripts Apache-2.0)",
+      "description": "Runs DLSS's network on AMD cards as an FSR 3.1 replacement in DirectX 12 games.",
+      "gpus": [
+        {
+          "vendor": "amd",
+          "generations": [
+            "RDNA 1",
+            "RDNA 2"
+          ]
+        }
+      ],
+      "apis": [
+        "DX12"
+      ],
+      "status": "Experimental",
+      "type": "builtin",
+      "builtin": "helixsr",
+      "notes": "Set up once on the Updates page; then chosen per game as the upscaler. Its setup builds the network files on your PC from NVIDIA's DLSS DLL and deletes that DLL again."
+    },
+    {
+      "id": "amd-fsr4-upgrade",
+      "name": "AMD FSR 4 upgrade switch",
+      "author": "AMD (driver feature)",
+      "repo": "https://www.amd.com/en/support/download/drivers.html",
+      "license": "Part of AMD's driver",
+      "description": "Adds a DirectX 12 game to AMD's driver list so its FSR 3.1 is upgraded to FSR 4.",
+      "gpus": [
+        {
+          "vendor": "amd",
+          "generations": [
+            "RDNA 4",
+            "RDNA 3",
+            "RDNA 2"
+          ]
+        }
+      ],
+      "apis": [
+        "DX12"
+      ],
+      "status": "Beta",
+      "type": "builtin",
+      "builtin": "amd-fsr4",
+      "notes": "Always on RX 9000; on RX 7000 and RX 6000 with Adrenalin 26.10.1 or newer (testing). Only for games that ship their own FSR 3.1 files. Needs \"AMD FSR Upscaling\" on in Adrenalin > Gaming > Graphics."
+    },
+    {
+      "id": "anr",
+      "name": "ANR frame generation",
+      "author": "Apex Compute",
+      "repo": "https://github.com/apex-compute/ANR",
+      "license": "not stated",
+      "description": "Apex Neural Rendering frame generation, in place of DLSS frame generation through OptiScaler.",
+      "gpus": [],
+      "apis": [
+        "DX12",
+        "Vulkan"
+      ],
+      "status": "Beta",
+      "type": "recipe",
+      "notes": "A third-party beta that changes often and may crash or freeze games, especially on AMD. No licence is stated; allowed as an opt-in experiment. Needs an OptiScaler test build (custom frame generation providers) and a game with DLSS frame generation: turn that on in the game's menu. Only the add-on package's own folder is used; its install.cmd is never run.",
+      "recipe": [
+        {
+          "type": "requires",
+          "values": [
+            "OptiScaler test build",
+            "DX12|Vulkan"
+          ]
+        },
+        {
+          "type": "download",
+          "id": "addon",
+          "asset": "^anr-fg-.+-addon\\.zip$",
+          "tag": "latest"
+        },
+        {
+          "type": "extract",
+          "from": "addon"
+        },
+        {
+          "type": "copy",
+          "from": "addon:Apex Neural Rendering FG",
+          "to": "{OptiScalerFolder}\\custom\\Apex Neural Rendering FG",
+          "keep": [
+            "dlssg\\nr_fg.ini"
+          ]
+        },
+        {
+          "type": "ini-set",
+          "file": "{GameFolder}\\OptiScaler.ini",
+          "section": "FrameGen",
+          "key": "FGInput",
+          "value": "nvngxfg"
+        },
+        {
+          "type": "ini-set",
+          "file": "{GameFolder}\\OptiScaler.ini",
+          "section": "FrameGen",
+          "key": "FGNvngxReplacement",
+          "value": "Apex Neural Rendering FG"
+        },
+        {
+          "type": "message",
+          "text": "Turn on frame generation in the game's own menu."
+        }
+      ],
+      "gameNeeds": [
+        "dlss-fg"
+      ]
+    },
+    {
+      "id": "amd-nr",
+      "name": "AMD-NR (Neural Rendering on AMD)",
+      "author": "3zwr1",
+      "repo": "https://github.com/3zwr1/AMD-NR---OptiScaler",
+      "license": "GPL-3.0",
+      "description": "DLSS 5-style Neural Rendering on Radeon cards, built into an OptiScaler fork.",
+      "gpus": [
+        {
+          "vendor": "amd",
+          "generations": [
+            "RDNA 4",
+            "RDNA 3",
+            "RDNA 2"
+          ]
+        }
+      ],
+      "apis": [
+        "DX12",
+        "Vulkan"
+      ],
+      "status": "Experimental",
+      "type": "recipe",
+      "notes": "Lays the AMD-NR build of OptiScaler (v0.3.2) and its two runtimes over the OptiScaler Upshift installed; OptiScaler's own files are kept and come back when you remove it. Large downloads (about 540 MB and 110 MB). Press Home in the game to turn it on and off; the game asks which runtime to use the first time (lmxxf needs an RX 9000). RX 6000 runs only the danielblnc runtime and, per the project, needs AMD's HIP SDK installed.",
+      "recipe": [
+        {
+          "type": "requires",
+          "values": [
+            "OptiScaler from Upshift",
+            "GPU:amd:RDNA 4|RDNA 3|RDNA 2",
+            "DX12|Vulkan"
+          ]
+        },
+        {
+          "type": "download",
+          "id": "amdnr",
+          "asset": "^AMDNR-v[\\d.]+\\.zip$",
+          "tag": "Alpha0.3.2"
+        },
+        {
+          "type": "download",
+          "id": "runtime",
+          "asset": "^(v[\\d.]+-)?Runtime\\.zip$",
+          "tag": "Alpha0.3.2"
+        },
+        {
+          "type": "extract",
+          "from": "amdnr"
+        },
+        {
+          "type": "extract",
+          "from": "runtime"
+        },
+        {
+          "type": "copy",
+          "from": "amdnr:OptiScaler.dll",
+          "to": "{GameFolder}\\AMDNR-OptiScaler.dll"
+        },
+        {
+          "type": "rename",
+          "file": "{GameFolder}\\AMDNR-OptiScaler.dll",
+          "name": "{ProxyName}"
+        },
+        {
+          "type": "copy",
+          "from": "amdnr:OptiScaler",
+          "to": "{GameFolder}\\OptiScaler"
+        },
+        {
+          "type": "copy",
+          "from": "amdnr:LmxxfNrRuntime.dll",
+          "to": "{GameFolder}\\LmxxfNrRuntime.dll"
+        },
+        {
+          "type": "copy",
+          "from": "amdnr:LmxxfNrRuntime.pak",
+          "to": "{GameFolder}\\LmxxfNrRuntime.pak"
+        },
+        {
+          "type": "copy",
+          "from": "runtime:",
+          "to": "{GameFolder}"
+        },
+        {
+          "type": "message",
+          "text": "Press Home in the game to turn AMD-NR on and off."
+        }
+      ]
+    },
+    {
+      "id": "optipatcher",
+      "name": "OptiPatcher",
+      "author": "OptiScaler team",
+      "repo": "https://github.com/optiscaler/OptiPatcher",
+      "license": "MIT",
+      "description": "An OptiScaler plugin that gives supported games DLSS inputs without spoofing.",
+      "gpus": [],
+      "apis": [],
+      "status": "Stable",
+      "type": "recipe",
+      "notes": "Mainly for AMD and Intel cards; it does nothing in games it doesn't support (see its GameSupport list). As its README says: OptiPatcher.asi in a plugins folder where OptiScaler is, and LoadAsiPlugins=true in OptiScaler.ini. Takes effect after restarting the game.",
+      "recipe": [
+        {
+          "type": "requires",
+          "values": [
+            "Upshift 1.8",
+            "OptiScaler from Upshift"
+          ]
+        },
+        {
+          "type": "download",
+          "id": "plugin",
+          "asset": "^OptiPatcher_v[\\d.]+\\.asi$",
+          "tag": "v0.42",
+          "sha256": "2a6e033aeda72d63281889480b2380da830530cf6e1e448e2056d451ade75f1b"
+        },
+        {
+          "type": "copy",
+          "from": "plugin:",
+          "to": "{OptiScalerFolder}\\plugins\\OptiPatcher.asi"
+        },
+        {
+          "type": "ini-set",
+          "file": "{GameFolder}\\OptiScaler.ini",
+          "section": "Plugins",
+          "key": "LoadAsiPlugins",
+          "value": "true"
+        },
+        {
+          "type": "message",
+          "text": "Restart the game; OptiPatcher only acts in the games it supports."
+        }
+      ]
+    },
+    {
+      "id": "dittosr",
+      "name": "DittoSR",
+      "author": "Vancete",
+      "repo": "https://github.com/Vancete/DittoSR",
+      "license": "MIT",
+      "description": "Lighter replacement for FSR 3.1 aimed at handhelds, as an OptiScaler upscaler.",
+      "gpus": [],
+      "apis": [
+        "DX12"
+      ],
+      "status": "Experimental",
+      "type": "recipe",
+      "notes": "Added the way its README describes for OptiScaler v10 (custom FidelityFX provider): its amd_fidelityfx_dx12.dll in OptiScaler's custom\\DittoSR\\ffx folder, so the game's own files aren't touched. Needs an OptiScaler test build. Its loader, install scripts and harness are never used. dittosr.ini (sharpness, frame weight) is kept when it updates.",
+      "recipe": [
+        {
+          "type": "requires",
+          "values": [
+            "Upshift 1.8",
+            "OptiScaler test build",
+            "DX12"
+          ]
+        },
+        {
+          "type": "download",
+          "id": "ditto",
+          "asset": "^DittoSR\\.zip$",
+          "tag": "latest"
+        },
+        {
+          "type": "extract",
+          "from": "ditto",
+          "only": [
+            "DittoSR/build/amd_fidelityfx_dx12.dll",
+            "DittoSR/dittosr.ini",
+            "DittoSR/LICENSE"
+          ]
+        },
+        {
+          "type": "copy",
+          "from": "ditto:DittoSR/build/amd_fidelityfx_dx12.dll",
+          "to": "{OptiScalerFolder}\\custom\\DittoSR\\ffx\\amd_fidelityfx_dx12.dll"
+        },
+        {
+          "type": "copy",
+          "from": "ditto:DittoSR/dittosr.ini",
+          "to": "{OptiScalerFolder}\\custom\\DittoSR\\ffx\\dittosr.ini",
+          "keep": [
+            "dittosr.ini"
+          ]
+        },
+        {
+          "type": "message",
+          "text": "In the game, open OptiScaler's menu (Insert) and pick DittoSR as the upscaler."
+        }
+      ]
+    },
+    {
+      "id": "optiscaler-nr-presr-mfg",
+      "name": "OptiScaler NR PreSR MFG",
+      "author": "ShyVortex",
+      "repo": "https://github.com/ShyVortex/OptiScaler-NR-PreSR-MFG",
+      "license": "GPL-3.0",
+      "description": "OptiScaler fork with neural rendering before upscaling and multi-frame generation unlocks.",
+      "gpus": [
+        {
+          "vendor": "nvidia",
+          "generations": [
+            "Blackwell",
+            "Ada Lovelace",
+            "Ampere",
+            "Turing"
+          ]
+        },
+        {
+          "vendor": "amd",
+          "generations": []
+        },
+        {
+          "vendor": "intel",
+          "generations": []
+        }
+      ],
+      "apis": [
+        "DX12",
+        "DX11",
+        "Vulkan"
+      ],
+      "status": "Experimental",
+      "type": "recipe",
+      "notes": "Laid over the OptiScaler Upshift installed (its own files are kept and come back on Remove). Neural rendering needs an NVIDIA RTX card and your own nvngx_dlssnr.dll (the two copies its INSTALL-DLSSNR.md lists, or one signed by NVIDIA); AMD and Intel get the frame generation only. Its package also holds NVIDIA's files and ones made from them (Streamline, the RTX 30 frame generation, converted model weights): Upshift never unpacks those, so features that need them aren't there. Its setup_windows.bat is never run. Never use it in online games.",
+      "recipe": [
+        {
+          "type": "requires",
+          "values": [
+            "Upshift 1.8",
+            "OptiScaler from Upshift"
+          ]
+        },
+        {
+          "type": "download",
+          "id": "fork",
+          "asset": "^OptiScaler-NR-v[\\d.]+\\.zip$",
+          "tag": "latest"
+        },
+        {
+          "type": "extract",
+          "from": "fork",
+          "only": [
+            "OptiScaler.dll",
+            "LICENSE",
+            "OptiScaler/amd_fidelityfx_framegeneration_dx12.dll",
+            "OptiScaler/amd_fidelityfx_loader_dx12.dll",
+            "OptiScaler/amd_fidelityfx_upscaler_dx12.dll",
+            "OptiScaler/amd_fidelityfx_vk.dll",
+            "OptiScaler/D3D12_OptiScaler/",
+            "OptiScaler/libxell.dll",
+            "OptiScaler/libxess.dll",
+            "OptiScaler/libxess_dx11.dll",
+            "OptiScaler/libxess_fg.dll"
+          ]
+        },
+        {
+          "type": "copy",
+          "from": "fork:OptiScaler.dll",
+          "to": "{GameFolder}\\NR-OptiScaler.dll"
+        },
+        {
+          "type": "rename",
+          "file": "{GameFolder}\\NR-OptiScaler.dll",
+          "name": "{ProxyName}"
+        },
+        {
+          "type": "copy",
+          "from": "fork:OptiScaler",
+          "to": "{GameFolder}\\OptiScaler"
+        },
+        {
+          "type": "user-file",
+          "fileName": "nvngx_dlssnr.dll",
+          "to": "{GameFolder}",
+          "optional": true,
+          "signer": "nvidia",
+          "sha256s": [
+            "E16BCF15E16E13F527491CDF7845B2FE6521A738D8F7C9C721866A8496E1FC8E",
+            "E67DEE209320CDAFE0E93E45675D7AA34323A53ACC57A72B2E40A181581C989A"
+          ],
+          "link": "https://github.com/ShyVortex/OptiScaler-NR-PreSR-MFG/blob/main/INSTALL-DLSSNR.md"
+        },
+        {
+          "type": "message",
+          "text": "Press Insert in the game to turn on neural rendering (NVIDIA RTX with your nvngx_dlssnr.dll) or frame generation."
+        }
+      ]
+    },
+    {
+      "id": "scskiller",
+      "name": "SCSKiller",
+      "author": "BlueHeisenberg",
+      "repo": "https://github.com/BlueHeisenberg/SCSKiller",
+      "license": "GPL-3.0",
+      "description": "Shader stutter fix tool.",
+      "gpus": [],
+      "apis": [],
+      "status": "Beta",
+      "type": "app",
+      "notes": "The portable release, kept in Upshift's folder. A game's Performance tab can open it.",
+      "app": {
+        "asset": "^SCSKiller-[\\d.]+-Portable\\.zip$",
+        "tag": "latest",
+        "run": "SCSKiller.exe"
+      }
+    },
+    {
+      "id": "magpie",
+      "name": "Magpie",
+      "author": "Blinue",
+      "repo": "https://github.com/Blinue/Magpie",
+      "license": "GPL-3.0",
+      "description": "Upscales any windowed game with FSR and other filters.",
+      "gpus": [],
+      "apis": [],
+      "status": "Stable",
+      "type": "app",
+      "notes": "Works without changing game files. The x64 release, kept in Upshift's folder.",
+      "app": {
+        "asset": "^Magpie-v[\\d.]+-x64\\.zip$",
+        "tag": "latest",
+        "run": "Magpie.exe"
+      }
+    },
+    {
+      "id": "opennr-installer",
+      "name": "OpenNR Installer",
+      "author": "zmodelerlover",
+      "repo": "https://github.com/zmodelerlover/OpenNR-Installer",
+      "license": "MIT",
+      "description": "Separate app for AMD neural rendering, including DX8–11/OpenGL/Vulkan games via ReShade.",
+      "gpus": [
+        {
+          "vendor": "amd",
+          "generations": [
+            "RDNA 4",
+            "RDNA 3",
+            "RDNA 2"
+          ]
+        }
+      ],
+      "apis": [],
+      "status": "Experimental",
+      "type": "app",
+      "notes": "Downloads NVIDIA-derived files and can change settings outside the game folder. Don't use on a game where Upshift's AMD-NR is installed. Upshift only keeps and opens the program; what it does to games is its own.",
+      "app": {
+        "asset": "^OpenNR-Installer\\.exe$",
+        "tag": "latest",
+        "run": "OpenNR-Installer.exe"
+      }
+    },
+    {
+      "id": "lossless-scaling",
+      "name": "Lossless Scaling",
+      "author": "THS",
+      "repo": "https://store.steampowered.com/app/993090/",
+      "license": "Paid (Steam)",
+      "description": "Frame generation and upscaling for any game, without changing game files.",
+      "gpus": [],
+      "apis": [],
+      "status": "Stable",
+      "type": "app",
+      "notes": "A paid app on Steam.",
+      "app": {
+        "steamAppId": 993090
+      }
+    },
+    {
+      "id": "nvidia-app-dlss-override",
+      "name": "NVIDIA app DLSS override",
+      "author": "NVIDIA",
+      "repo": "https://www.nvidia.com/en-us/software/nvidia-app/",
+      "license": "Part of NVIDIA's driver software",
+      "description": "Picks the DLSS model preset and Frame Generation preset per game in the NVIDIA app.",
+      "gpus": [
+        {
+          "vendor": "nvidia",
+          "generations": [
+            "Blackwell",
+            "Ada Lovelace",
+            "Ampere",
+            "Turing"
+          ]
+        }
+      ],
+      "apis": [],
+      "status": "Stable",
+      "type": "driver-feature",
+      "notes": "Works without changing game files; only for games the NVIDIA app lists.",
+      "driver": {
+        "vendor": "nvidia",
+        "howTo": "In the NVIDIA app: Graphics, pick the game, then DLSS Override – Model Presets (Latest, or a preset) and DLSS Override – Frame Generation (Preset C where offered)."
+      }
+    },
+    {
+      "id": "amd-adrenalin-fsr-upscaling",
+      "name": "AMD Adrenalin \"AMD FSR Upscaling\" upgrade",
+      "author": "AMD",
+      "repo": "https://www.amd.com/en/support/download/drivers.html",
+      "license": "Part of AMD's driver",
+      "description": "Adrenalin upgrades supported games' FSR 3.1 to FSR 4.",
+      "gpus": [
+        {
+          "vendor": "amd",
+          "generations": [
+            "RDNA 4",
+            "RDNA 3",
+            "RDNA 2"
+          ]
+        }
+      ],
+      "apis": [],
+      "status": "Stable",
+      "type": "driver-feature",
+      "notes": "RX 6000 and RX 7000 need Adrenalin 26.10.1 or newer. For games not on AMD's list, see \"AMD FSR 4 upgrade switch\".",
+      "driver": {
+        "vendor": "amd",
+        "howTo": "In AMD Software: Adrenalin Edition: Gaming, Graphics, then turn on AMD FSR Upscaling. Then pick FSR in the game's own menu."
+      }
+    },
+    {
+      "id": "intel-xess3-fg-override",
+      "name": "Intel XeSS 3 frame generation override",
+      "author": "Intel",
+      "repo": "https://www.intel.com/content/www/us/en/download/785597/intel-arc-iris-xe-graphics-windows.html",
+      "license": "Part of Intel's driver",
+      "description": "Intel Graphics Software can turn on XeSS 3 frame generation in games that have XeSS frame generation.",
+      "gpus": [
+        {
+          "vendor": "intel",
+          "generations": [
+            "Battlemage",
+            "Alchemist",
+            "Xe2 integrated",
+            "Xe-LPG integrated"
+          ]
+        }
+      ],
+      "apis": [],
+      "status": "Stable",
+      "type": "driver-feature",
+      "notes": "Needs a current Arc driver.",
+      "driver": {
+        "vendor": "intel",
+        "howTo": "In Intel Graphics Software: Graphics, pick the game (or Global), then the XeSS frame generation override. Needs a game with XeSS frame generation."
+      }
+    },
+    {
+      "id": "dlssg-to-fsr3",
+      "name": "dlssg-to-fsr3",
+      "author": "Nukem9",
+      "repo": "https://github.com/Nukem9/dlssg-to-fsr3",
+      "license": "GPL-3.0",
+      "description": "Turns a game's DLSS Frame Generation into FSR frame generation.",
+      "gpus": [],
+      "apis": [],
+      "status": "Stable",
+      "type": "link-only",
+      "notes": "Its GitHub releases have no files (downloads are on Nexus Mods). OptiScaler can do this too."
+    },
+    {
+      "id": "opennr-reshade",
+      "name": "dlss5-neural-amd (ReShade add-on)",
+      "author": "zmodelerlover",
+      "repo": "https://github.com/zmodelerlover/OpenNR-ReShade",
+      "license": "MIT",
+      "description": "Neural rendering for DX11/DX12 games through a ReShade 6.x add-on build.",
+      "gpus": [
+        {
+          "vendor": "amd",
+          "generations": [
+            "RDNA 4",
+            "RDNA 3"
+          ]
+        }
+      ],
+      "apis": [
+        "DX11",
+        "DX12"
+      ],
+      "status": "Experimental",
+      "type": "link-only",
+      "notes": "Its releases are a ReShade 6.x add-on; the runtime and weights come from the project's Discord. (Moved from dlss5-neural-amd to OpenNR-ReShade.)"
+    },
+    {
+      "id": "opennr-optiscaler",
+      "name": "OpenNR-OptiScaler",
+      "author": "MatheusFerreiraS",
+      "repo": "https://github.com/MatheusFerreiraS/OpenNR-OptiScaler",
+      "license": "GPL-3.0",
+      "description": "OptiScaler fork adding neural rendering and FSR Ray Regeneration in place of Ray Reconstruction.",
+      "gpus": [
+        {
+          "vendor": "amd",
+          "generations": []
+        },
+        {
+          "vendor": "nvidia",
+          "generations": []
+        }
+      ],
+      "apis": [],
+      "status": "Experimental",
+      "type": "link-only",
+      "notes": "Its release installs through its own setup script and needs NVIDIA's files you supply; Upshift doesn't run project scripts."
+    },
+    {
+      "id": "dlss-nr-on-intel",
+      "name": "DLSS NR on Intel",
+      "author": "uzbekunknown",
+      "repo": "https://github.com/uzbekunknown/dlss-nr-on-intel",
+      "license": "Apache-2.0",
+      "description": "Proof of concept: DLSS 5 Neural Rendering on Intel Xe2 graphics.",
+      "gpus": [
+        {
+          "vendor": "intel",
+          "generations": [
+            "Battlemage",
+            "Xe2 integrated"
+          ]
+        }
+      ],
+      "apis": [
+        "Vulkan",
+        "DX11"
+      ],
+      "status": "Experimental",
+      "type": "link-only",
+      "notes": "Proof of concept with very low frame rates; Vulkan and DX8–11 only. Its release is a setup program with its own Python and DXVK, and needs NVIDIA's files you supply."
+    }
+  ]
+}

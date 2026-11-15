@@ -15,12 +15,19 @@ public static class ScsKiller
     public static string DefaultFolder =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SCSKiller");
 
-    /// <summary>The program to start: the one picked in Settings, otherwise the default folder's, or null when neither exists.</summary>
+    /// <summary>The Upscaler Store's copy (data\apps\scskiller), when it was got there.</summary>
+    public static string? StoreCopy() =>
+        Core.Store.StoreApps.Installed(AppServices.DataDir, "scskiller") is { } record ? Core.Store.StoreApps.ExePath(AppServices.DataDir, record) : null;
+
+    public static bool FromStore => StoreCopy() is { } s && Find() == s;
+
+    /// <summary>The program to start: the one picked in Settings, the Store's copy, otherwise the default folder's, or null.</summary>
     public static string? Find()
     {
         try
         {
             if (AppServices.Settings.Current.ScsKillerPath is { Length: > 0 } picked && File.Exists(picked)) return picked;
+            if (StoreCopy() is { } store) return store;
             return Directory.Exists(DefaultFolder) ? Path.Combine(DefaultFolder, ExeName) : null;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException) { return null; }

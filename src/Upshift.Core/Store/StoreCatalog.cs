@@ -15,7 +15,8 @@ namespace Upshift.Core.Store;
 /// </summary>
 public sealed class StoreCatalog
 {
-    public const string MainUrl = "https://raw.githubusercontent.com/PCVGS-CA/Upshift/main/src/Upshift.Core/Catalog/store.json";
+    /// <summary>store.v2.json on main: 1.8+ only. store.json stays frozen for 1.7.0, which can't read the newer types.</summary>
+    public const string MainUrl = "https://raw.githubusercontent.com/PCVGS-CA/Upshift/main/src/Upshift.Core/Catalog/store.v2.json";
 
     public string Updated { get; private init; } = "";
     public IReadOnlyList<StoreEntry> Entries { get; private init; } = Array.Empty<StoreEntry>();
@@ -111,6 +112,17 @@ public sealed class StoreCatalog
         NeverDownloaded.Contains(Path.GetFileName(fileName), StringComparer.OrdinalIgnoreCase)
         || Path.GetFileName(fileName).StartsWith("dlssg_for_sm86", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// Folders in forks' packages that hold NVIDIA's files or ones made from them (Streamline's NVIDIA DLLs, modified frame
+    /// generation for older cards, converted model weights): never unpacked by a store download.
+    /// </summary>
+    public static bool IsNeverDownloadedPath(string path)
+    {
+        var parts = path.Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Any(p => p.Equals("streamline", StringComparison.OrdinalIgnoreCase) || p.StartsWith("dlssg_sm86", StringComparison.OrdinalIgnoreCase)
+                              || p.StartsWith("dlssg_for_sm86", StringComparison.OrdinalIgnoreCase) || p.Equals("nvfp4", StringComparison.OrdinalIgnoreCase));
+    }
+
     /// <summary>Everything wrong with an entry (empty when it's fine).</summary>
     public static List<string> Problems(StoreEntry e)
     {
@@ -130,6 +142,9 @@ public sealed class StoreCatalog
         if (e.Type != StoreTypes.AuthorSetup && e.Setup is not null) p.Add("only author-setup entries have a setup");
         if (e.Type != StoreTypes.UserSupplied && e.UserFile is not null) p.Add("only user-supplied entries have a user file");
         if (e.Type != StoreTypes.Builtin && e.Builtin is not null) p.Add("only builtin entries name a built-in page");
+        foreach (var need in e.GameNeeds ?? new()) if (need != "dlss-fg") p.Add($"unknown game need \"{need}\"");
+        if (e.Type != StoreTypes.App && e.App is not null) p.Add("only app entries have an app");
+        if (e.Type != StoreTypes.DriverFeature && e.Driver is not null) p.Add("only driver-feature entries name a driver");
         if (e.Section is not null && (e.Section != StoreTypes.DriverSection || e.Type != StoreTypes.LinkOnly)) p.Add("only link-only entries have a section, and it can only be \"driver\"");
 
         switch (e.Type)
@@ -158,6 +173,25 @@ public sealed class StoreCatalog
                         if (ScriptExtensions.Any(x => arg.Contains(x, StringComparison.OrdinalIgnoreCase))) p.Add("a project's own scripts (.bat, .cmd, .ps1…) are never run");
                     }
                 }
+                break;
+            case StoreTypes.App:
+                if (e.App is null) p.Add("the app is missing");
+                else if (e.App.SteamAppId is { } steam)
+                {
+                    if (steam <= 0 || e.App.Asset is not null) p.Add("a Steam app has a Steam app id and no download");
+                }
+                else
+                {
+                    if (!GitHubRepo.IsMatch(e.Repo)) p.Add("an app downloads only from the author's own GitHub repo (https://github.com/owner/repo)");
+                    if (!ValidRegex(e.App.Asset)) p.Add("the app's asset isn't a valid pattern");
+                    if (string.IsNullOrWhiteSpace(e.App.Tag)) p.Add("the app has no tag");
+                    if (!SafeRelative(e.App.Run) || !e.App.Run!.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) p.Add("the app must start an .exe inside its download");
+                    else if (IsScriptHost(e.App.Run) || IsInstallerName(e.App.Run)) p.Add("an app never runs an installer or a script host");
+                }
+                break;
+            case StoreTypes.DriverFeature:
+                if (e.Driver is null || e.Driver.Vendor is not ("nvidia" or "amd" or "intel")) p.Add("a driver feature names nvidia, amd or intel");
+                if (string.IsNullOrWhiteSpace(e.Driver?.HowTo)) p.Add("a driver feature says how to turn it on");
                 break;
             case StoreTypes.UserSupplied:
                 if (e.UserFile is null) p.Add("the user file is missing");
@@ -193,6 +227,16 @@ public sealed class StoreCatalog
                 case "extract":
                     if (s.From is null || !downloads.Contains(s.From)) yield return $"{at}: extracts an unknown download";
                     else extracted.Add(s.From);
+                    foreach (var only in s.Only ?? new()) if (!SafeRelative(only.TrimEnd('/'))) yield return $"{at}: \"{only}\" isn't a path inside the archive";
+                    break;
+                case "user-file":
+                    if (string.IsNullOrWhiteSpace(s.FileName) || s.FileName.IndexOfAny(new[] { '\\', '/', ':' }) >= 0 || s.FileName.Contains("..") || s.FileName.Contains('{'))
+                        yield return $"{at}: needs a plain file name";
+                    if (!UnderRoot(s.To, e.Id, gameOnly: true)) yield return $"{at}: the file goes only into {{GameFolder}} or {{OptiScalerFolder}}";
+                    else copied.Add(s.To! + "\\" + s.FileName);
+                    foreach (var h in s.Sha256s ?? new()) if (!Regex.IsMatch(h, "^[0-9a-fA-F]{64}$")) yield return $"{at}: \"{h}\" isn't a SHA-256";
+                    if (s.Signer is not (null or "nvidia" or "amd" or "intel")) yield return $"{at}: the signer is nvidia, amd or intel";
+                    if (s.Link is { } link && (!Uri.TryCreate(link, UriKind.Absolute, out var lu) || lu.Scheme != Uri.UriSchemeHttps)) yield return $"{at}: the link must be https";
                     break;
                 case "copy":
                     var parts = s.From?.Split(':', 2);
@@ -239,6 +283,9 @@ public sealed class StoreCatalog
     private static readonly string[] ScriptExtensions = { ".bat", ".cmd", ".ps1", ".vbs", ".js", ".wsf", ".psm1" };
     private static readonly string[] ScriptHosts = { "cmd.exe", "powershell.exe", "pwsh.exe", "wscript.exe", "cscript.exe", "mshta.exe", "rundll32.exe", "regsvr32.exe", "reg.exe" };
     private static bool IsScriptHost(string run) => ScriptHosts.Contains(Path.GetFileName(run), StringComparer.OrdinalIgnoreCase);
+    /// <summary>"setup.exe", "SCSKiller-Setup.exe", "unins000.exe": an app is never installed system-wide by its own installer.</summary>
+    public static bool IsInstallerName(string run) =>
+        Regex.IsMatch(Path.GetFileNameWithoutExtension(run), @"(^|[-_. ])(setup|unins\d*|uninstall)$", RegexOptions.IgnoreCase);
 
     public static bool ValidRequirement(string v)
     {

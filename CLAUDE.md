@@ -1222,6 +1222,66 @@ errors and no warnings.
     upscaler-files builtin opens Updates). `ui.ps1` now only drives the Debug build (the user's installed 1.7.0 was running).
     Not tested: the OptiPatcher switch in the app on a game (no throwaway game with OptiScaler), a real game.
 
+- **1.8.0-test.2 (2026-11-15), not released: installable Store, Settings categories, Updates = what's on this PC.** Package in
+  `releases\1.8.0-test.2`.
+  - **store.v2.json** (`src/Upshift.Core/Catalog/store.v2.json`, embedded as `store.json`, online at main/…/store.v2.json):
+    1.8+ only. **`store.json` is frozen at 1.7.0's content** (1.7.0 reads it from main): never edit it.
+  - New types: `app` (`app`: {asset regex, tag, run = .exe inside; or `steamAppId`}; `Core/Store/StoreApps` keeps it in
+    `data\apps\<id>` + `<id>.json`, a single top folder flattened, swapped in whole, Remove deletes it; `run` may not be an
+    installer name (setup/unins/uninstall) or a script host; Open = shell start, never elevated by Upshift; Steam apps use
+    steam://rungameid or steam://store, `SteamSource.AppInstalled`), `driver-feature` (`driver`: {vendor, howTo};
+    `DriverApps.Find` = NVIDIA app / Adrenalin RadeonSoftware.exe / Intel Graphics Software or Arc Control, else the entry's page).
+    `link-only` = "Not installable yet" (collapsed section); a 1.8.0-test.1-style link-only with `section: driver` still counts
+    as a driver feature.
+  - New recipe parts: `user-file` step {fileName, to (game only), optional, signer nvidia/amd/intel, sha256s, link}
+    (`OptiScalerInstaller.UserFileProblem`; the copy must be in data\store-user\<id>; the DLSS 5 file from Settings is used
+    when it passes; `InstallPlan.StoreUserFiles`), `extract.only` (paths/folders kept with their folders:
+    `CatalogComponent.KeepPaths`), and every store unpack skips the never-downloaded names, folders `streamline`,
+    `dlssg_sm86`, `dlssg_for_sm86`, `nvfp4` (`StoreCatalog.IsNeverDownloadedPath`) and deletes any NVIDIA-signed DLL straight
+    after unpacking. Entry field `gameNeeds: ["dlss-fg"]` (ANR): DLSS-G in the game's files (`sl.dlss_g.dll`/`nvngx_dlssg.dll`).
+    Copy `keep` naming the copied file itself works for one-file copies.
+  - **Final types** (checked against each project's GitHub releases 2026-11-15): builtin optiscaler, optiscaler-test-builds,
+    upscaler-files, dlss5-skynizz, helixsr, amd-fsr4-upgrade; recipe anr, amd-nr, optipatcher, dittosr (v10 custom FidelityFX
+    provider: `{OptiScalerFolder}\custom\DittoSR\ffx\amd_fidelityfx_dx12.dll` + dittosr.ini, per its README; needs a test
+    build), optiscaler-nr-presr-mfg (ShyVortex; laid over Upshift's OptiScaler like AMD-NR; only non-NVIDIA files unpacked;
+    optional user-file nvngx_dlssnr.dll with the two hashes from its INSTALL-DLSSNR.md or an NVIDIA signature); app scskiller
+    (Portable zip), magpie (x64 zip), opennr-installer (exe), lossless-scaling (Steam 993090); driver-feature NVIDIA app,
+    Adrenalin, Intel; link-only dlssg-to-fsr3 (no release files on GitHub), opennr-reshade (runtime/weights from Discord),
+    opennr-optiscaler (its own setup script + NVIDIA files), dlss-nr-on-intel (setup exe, Python, DXVK, NVIDIA files).
+  - **ShyVortex's zip contains NVIDIA's files** (Streamline `nvngx_dlssg.dll`, `dlssg_sm86`, `nvfp4` weights): they pass
+    through the downloaded archive (deleted after unpacking) but are never unpacked or kept. Told to the user.
+  - **Add to a game** (`App/Services/StoreSetup.cs`): `Checklist` (card, ANR on, OptiScaler downloaded, test builds allowed,
+    entry downloaded, user files) and `ForGame` (Added / Ready / SetUp with steps / Blocked: anti-cheat, folder, card, API,
+    no DLSS-FG, 32-bit, hand-installed OptiScaler, DLSS 5 build). `SetUpAsync`: PC switches → OptiScaler Stable (the Library's
+    plan, `LibraryViewModel.InstallPlanFor` + `LibraryPage.RestoreSourceFor`) → test build → entry; a failure undoes what it
+    did. Record `data\store\setups.json`; `UndoAsync` removes the entry, back to Stable / uninstall, and turns the switches
+    off when nothing else uses them.
+  - Store page: sections Managed by Upshift / Apps / Driver features / Not installable yet (collapsed), fixed-height cards
+    (310×168) with `StoreTags` (one line: "NVIDIA RTX 20+ · AMD RX 6000+ · Intel Arc", "Any card"), a main button each. Detail:
+    HelixSrRowView (builtin helixsr), DLSS 5 build download + your file (builtin dlss5), app panel, driver panel, checklist +
+    games. `StorePage.RequestedEntry`.
+  - Updates: "Used now" lists a component only if it's OptiScaler/PresentMon, downloaded, or used by a game; HelixSR only
+    when set up (or setting up); Store apps listed with "Open in the Store"; "Get more in the Upscaler Store".
+  - **Settings**: categories (list; `SelectorBar` tabs under 820 px), `AppSettings.SettingsCategory` remembered,
+    `SettingsPage.RequestedCategory`, search (AutoSuggestBox over every row's label/help/keywords; jumps and outlines it).
+    `Helpers/SettingsRows.cs`: `SettingsCard`/`SettingsExpander` look-alikes. **CommunityToolkit.WinUI.Controls.SettingsControls
+    wasn't used: it depends on the Microsoft.WindowsAppSDK metapackage (1.6), which this app leaves out.** New settings:
+    `StartPage` (Page at start-up), Open logs folder, Reset settings (keeps files, hidden games, SteamGridDB key, game records;
+    test builds/ANR stay while a game uses them). **No theme setting: the app is light-only** (App.xaml RequestedTheme=Light,
+    fixed brushes in code-built views). Your files: rows that don't apply to the card in "Not used on this PC"; paths shown via
+    `ScreenText.FriendlyPath` (%USERPROFILE%). SCSKiller: `ScsKiller.Find` also finds the Store copy; "Get SCSKiller" opens the
+    Store entry.
+  - Debug-only `snap-request.txt` in the data folder: the window renders its content to the PNG it names
+    (`ImageExport.RenderToFileAsync`; `ui.ps1 snap`). This session's WinUI windows draw white on screen, so desktop captures
+    are white; the in-app render isn't. Dialogs aren't in it.
+  - Tested: harness t9 246/246 (section 10: types, rules, tags, unpacking with/without "only" never writing NVIDIA files, a
+    user-file step (optional, listed hash, wrong file, outside folder, exact remove), apps (flatten, failed update keeps the
+    old, installer refused, remove), real Magpie v0.13.0 and DittoSR v0.4.1 downloads, DittoSR add/keep ini/remove exact on
+    a nightly game); the app on throwaway data: Settings categories and Overlay expander, Store sections, ANR checklist (Turn
+    on / Allow), **Set up on a throwaway game (FG Lab)**: OptiScaler 0.9.4 → nightly-20261114 → ANR FG-V.B18, then Undo set-up:
+    0 differences, switches back off; Magpie Get → Open/Remove → removed. Not tested: ShyVortex's recipe (177 MB), OpenNR
+    Installer and SCSKiller downloads, Steam/driver app launching, the narrow-window tabs, a real game.
+
 ## Next
 
 1. **DLSS 5 follow-ups:**

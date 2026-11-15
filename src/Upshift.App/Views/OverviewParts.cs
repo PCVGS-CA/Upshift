@@ -189,7 +189,7 @@ public sealed class UserFilesSummaryView : CardPart
             panel.Children.Add(row);
         }
         var open = new Button { Content = "Add or change in Settings" };
-        open.Click += (_, _) => (App.MainAppWindow as MainWindow)?.ShowPage("settings");
+        open.Click += (_, _) => { SettingsPage.RequestedCategory = "files"; (App.MainAppWindow as MainWindow)?.ShowPage("settings"); };
         panel.Children.Add(open);
         Content = new Border
         {
