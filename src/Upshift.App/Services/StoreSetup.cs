@@ -15,39 +15,21 @@ namespace Upshift.App.Services;
 /// </summary>
 public static class StoreSetup
 {
-    /// <summary>One line of the checklist. Action: what its button does (null when there's nothing to do here).</summary>
-    public sealed record Check(string Text, bool Done, string? ActionLabel, string? Action);
-
     public enum GameKind { Ready, SetUp, Blocked, Added }
 
     /// <summary>A game's status for the entry, and for SetUp the steps Set up would do.</summary>
     public sealed record GameState(GameInfo Game, string Status, GameKind Kind, List<string> Steps);
 
-    private static bool NeedsOptiScaler(StoreEntry e) => Requires(e).Any(v => v is "OptiScaler from Upshift" or "OptiScaler test build");
-    private static bool NeedsTestBuild(StoreEntry e) => Requires(e).Contains("OptiScaler test build");
+    private static bool NeedsOptiScaler(StoreEntry e) => Requires(e).Any(v => v is "OptiScaler from Upshift" or "OptiScaler test build")
+        || StoreDeps(e).Any(id => id is "optiscaler" or "optiscaler-test-builds");
+    private static bool NeedsTestBuild(StoreEntry e) => Requires(e).Contains("OptiScaler test build") || StoreDeps(e).Contains("optiscaler-test-builds");
+    private static IEnumerable<string> StoreDeps(StoreEntry e) => StoreNeeds.For(e).Where(n => n.Kind == "store" && n.AppliesTo(AppServices.Gpu)).Select(n => n.Value);
+
+    /// <summary>Add-ons from the Store that must be in the game first (a recipe's store: needs).</summary>
+    private static List<StoreEntry> RecipeDeps(StoreEntry e) =>
+        StoreDeps(e).Select(id => StoreService.Store.Find(id)).OfType<StoreEntry>().Where(d => d.Installable && d.Type != StoreTypes.AuthorSetup).ToList();
     private static IEnumerable<string> Requires(StoreEntry e) => (e.Recipe ?? new()).Where(s => s.Type == "requires").SelectMany(s => s.Values ?? new());
     private static bool IsAnr(StoreEntry e) => e.Id == Anr.ComponentId;
-
-    // ---------------- the checklist ----------------
-
-    public static List<Check> Checklist(StoreEntry e)
-    {
-        var list = new List<Check>();
-        var gpu = AppServices.Gpu;
-        list.Add(new Check(StoreCatalog.FitsGpu(e, gpu) ? $"Works on this PC's card ({gpu?.Name ?? "any card"})" : $"Not for this PC's card ({gpu?.Name ?? "not detected"})",
-            StoreCatalog.FitsGpu(e, gpu), null, null));
-        if (IsAnr(e)) list.Add(new Check("ANR turned on", AppServices.Settings.Current.AnrEnabled, "Turn on", "anr-on"));
-        if (NeedsOptiScaler(e))
-            list.Add(new Check($"OptiScaler {AppServices.OptiScaler.PinnedVersion} downloaded",
-                AppServices.OptiScaler.PinnedVersion is { } v && AppServices.Components.TryGetCached(AppServices.OptiScaler, v) is not null, "Download", "optiscaler-download"));
-        if (NeedsTestBuild(e)) list.Add(new Check("OptiScaler test builds allowed", TestBuilds.Allowed, "Allow", "testbuilds-on"));
-        if (StoreService.Downloads(e).Any())
-            list.Add(new Check($"{e.Name} downloaded", StoreService.Downloaded(e), "Download", "download"));
-        foreach (var step in StoreService.UserFileSteps(e))
-            list.Add(new Check(step.Optional ? $"Your {step.FileName} (optional)" : $"Your {step.FileName} chosen",
-                StoreService.UserFileFor(e, step) is not null, "Choose file", "user-file:" + step.FileName));
-        return list;
-    }
 
     // ---------------- each game ----------------
 
@@ -62,6 +44,14 @@ public static class StoreSetup
         if (!StoreCatalog.FitsGpu(e, AppServices.Gpu)) return Blocked("Not for this graphics card");
         if (!StoreCatalog.FitsApi(e, g.Api)) return Blocked($"Not {string.Join(" / ", e.Apis.Select(ApiName))}");
         if ((e.GameNeeds ?? new()).Contains("dlss-fg") && !HasDlssFrameGeneration(g)) return Blocked("Game has no DLSS frame generation");
+        foreach (var need in StoreNeeds.For(e).Where(n => n.Kind == "game" && n.AppliesTo(AppServices.Gpu)))
+        {
+            var req = StoreNeeds.GameNeed(need.Value)!;
+            if (req.DlssFg && !HasDlssFrameGeneration(g)) return Blocked("Game has no DLSS frame generation");
+            if (req.Api is { } api && !StoreNeeds.ApiMet(api, g.Api)) return Blocked($"Not a {req.Text}");
+        }
+        // Something only the user can do on this PC (driver, SDK, your own file, Windows, the card) comes first.
+        if (StoreNeedsService.Blocker(e) is { } pcBlocker) return Blocked($"First: {pcBlocker.Text}");
         if (NeedsOptiScaler(e) && g.Is64Bit == false) return Blocked("32-bit game: OptiScaler is 64-bit only");
 
         var manifest = OptiScalerInstaller.ReadManifest(g.TargetDir);
@@ -78,11 +68,14 @@ public static class StoreSetup
                 steps.Add("Switch to the newest OptiScaler test build");
             }
         }
+        foreach (var dep in RecipeDeps(e))
+            if (StoreService.InGame(g, dep.Id) is null) steps.Add($"Add {dep.Name} (needed first)");
         // Other requirements (card generation, API) the steps can't fix.
         if (steps.Count == 0 && OptiScalerInstaller.StoreRequirementProblem(e, g.TargetDir, StoreService.Context(g)) is { } unmet) return Blocked(unmet.TrimEnd('.'));
         if (steps.Count == 0) return new GameState(g, "Ready", GameKind.Ready, new());
         steps.Add($"Add {e.Name}");
-        var status = steps[0].StartsWith("Install") ? NeedsTestBuild(e) ? "Needs OptiScaler (test build)" : "Needs OptiScaler" : "Needs OptiScaler test build";
+        var status = steps[0].StartsWith("Install") ? NeedsTestBuild(e) ? "Needs OptiScaler (test build)" : "Needs OptiScaler"
+            : steps[0].StartsWith("Switch") ? "Needs OptiScaler test build" : $"Needs {steps[0][4..].Replace(" (needed first)", "")} first";
         return new GameState(g, status, GameKind.SetUp, steps);
     }
 
@@ -99,14 +92,8 @@ public static class StoreSetup
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
     }
 
-    /// <summary>The PC-wide steps Set up does first (each listed in its confirmation).</summary>
-    public static List<string> PcSteps(StoreEntry e)
-    {
-        var steps = new List<string>();
-        if (IsAnr(e) && !AppServices.Settings.Current.AnrEnabled) steps.Add("Turn on ANR (Settings > Store & add-ons)");
-        if (NeedsTestBuild(e) && !TestBuilds.Allowed) steps.Add("Allow OptiScaler test builds (Settings > OptiScaler)");
-        return steps;
-    }
+    /// <summary>The PC-wide steps Set up does first: Get everything's (switches, downloads, runtimes), each listed in its confirmation.</summary>
+    public static List<string> PcSteps(StoreEntry e) => StoreNeedsService.PlanFor(e).Steps;
 
     // ---------------- Set up and Undo ----------------
 
@@ -119,6 +106,8 @@ public static class StoreSetup
         public bool MovedToTestBuild { get; set; }
         public bool TurnedOnAnr { get; set; }
         public bool AllowedTestBuilds { get; set; }
+        /// <summary>Store add-ons Set up added first because the entry needs them.</summary>
+        public List<string> AddedDeps { get; set; } = new();
         public DateTime WhenUtc { get; set; }
     }
 
@@ -159,17 +148,17 @@ public static class StoreSetup
         if (AppServices.PretendGpu is not null) return Fail("A pretend graphics card is set in Settings, so nothing is installed. Turn it off first.");
         var record = new SetupRecord { GameId = g.Id, EntryId = e.Id, WhenUtc = DateTime.UtcNow };
 
-        if (IsAnr(e) && !AppServices.Settings.Current.AnrEnabled)
-        {
-            SaveSetting(s => { s.AnrEnabled = true; s.AnrNoticeShown = true; });
-            record.TurnedOnAnr = true;
-        }
+        // The PC-wide automatic steps first (switches, downloads, runtimes): Get everything, recorded under the entry.
+        var anrWasOn = AppServices.Settings.Current.AnrEnabled;
+        var testWasOn = AppServices.Settings.Current.OptiScalerTestBuilds;
+        if (StoreNeedsService.PlanFor(e).Steps.Count > 0 && await StoreNeedsService.GetEverythingAsync(e, progress) is { } pcWhy) return Fail(pcWhy);
         if (NeedsTestBuild(e) && !AppServices.Settings.Current.OptiScalerTestBuilds)
         {
             SaveSetting(s => { s.OptiScalerTestBuilds = true; s.TestBuildsNoticeShown = true; });
-            record.AllowedTestBuilds = true;
             AppServices.Updates.NotifyChanged();
         }
+        record.TurnedOnAnr = !anrWasOn && AppServices.Settings.Current.AnrEnabled;
+        record.AllowedTestBuilds = !testWasOn && AppServices.Settings.Current.OptiScalerTestBuilds;
 
         var manifest = OptiScalerInstaller.ReadManifest(g.TargetDir!);
         if (NeedsOptiScaler(e) && manifest is not { Removed: false })
@@ -188,10 +177,17 @@ public static class StoreSetup
             record.MovedToTestBuild = true;
         }
 
+        foreach (var dep in RecipeDeps(e).Where(d => StoreService.InGame(g, d.Id) is null))
+        {
+            progress?.Report($"Adding {dep.Name} to {g.Name} first…");
+            var depResult = await StoreService.AddAsync(dep, g, progress);
+            if (!depResult.Success) return await UndoPartsAsync(record, g, e, depResult, progress);
+            record.AddedDeps.Add(dep.Id);
+        }
         progress?.Report($"Adding {e.Name} to {g.Name}…");
         var added = await StoreService.AddAsync(e, g, progress);
         if (!added.Success) return await UndoPartsAsync(record, g, e, added, progress);
-        if (record.InstalledOptiScaler || record.MovedToTestBuild || record.TurnedOnAnr || record.AllowedTestBuilds)
+        if (record.InstalledOptiScaler || record.MovedToTestBuild || record.TurnedOnAnr || record.AllowedTestBuilds || record.AddedDeps.Count > 0)
         {
             var records = Records();
             records.RemoveAll(r => r.GameId == g.Id && r.EntryId == e.Id);
@@ -231,6 +227,12 @@ public static class StoreSetup
             done.Add(r.Success ? $"{e.Name} removed" : "FAILED");
             if (!r.Success) return done;
         }
+        foreach (var depId in Enumerable.Reverse(record.AddedDeps))
+            if (StoreService.InGame(g, depId) is not null)
+            {
+                var r = await StoreService.RemoveAsync(g, depId, progress);
+                done.Add(r.Success ? $"{StoreService.Store.Find(depId)?.Name ?? depId} removed" : "FAILED");
+            }
         if (record.MovedToTestBuild && !record.InstalledOptiScaler)
         {
             var r = await TestBuilds.BackToStableAsync(g, progress);
@@ -259,6 +261,7 @@ public static class StoreSetup
             AppServices.Updates.NotifyChanged();
             done.Add("test builds no longer allowed");
         }
+        StoreNeedsService.ForgetSwitches(record.EntryId);
         return done;
     }
 

@@ -12,6 +12,9 @@ A Store you can install from, tidier Settings, and Updates for what's on your PC
 - "Add to a game" shows what's missing on this PC and fixes it (turn on, allow, download, choose your file), then each game's status. Set up does a game's missing steps in one go, and Undo set-up puts everything back.
 - New add-ons: DittoSR (with an OptiScaler test build), OptiScaler NR PreSR MFG (your own DLSS 5 file for neural rendering), and OptiPatcher as a Store add-on.
 - HelixSR's setup and the DLSS 5 build's download are now in the Store.
+- Store entries say what they need (other add-ons, official runtimes, a driver version, an SDK, your own file, the game's own settings, Windows version, card) and show each with a tick or a cross and its own button. "Get everything" does the automatic steps after one confirmation; Undo takes them back (shared runtimes stay).
+- The only things Upshift installs for all of Windows are official runtimes from a fixed list (Microsoft Visual C++ Redistributable, .NET Desktop Runtime), downloaded from Microsoft and checked first. SDKs and drivers are never installed: Upshift links to them and checks again.
+- "Did it work?": after the game runs, a game's page says the add-on is running, or what went wrong in plain words, with Report a problem.
 - Settings in categories (General, OptiScaler, Measure, Store & add-ons, Your files, Advanced) with a search box; one line of help per setting. New: page at start-up, open the logs folder, reset settings.
 
 ### Changes

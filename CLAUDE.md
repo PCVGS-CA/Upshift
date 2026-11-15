@@ -1282,6 +1282,43 @@ errors and no warnings.
     0 differences, switches back off; Magpie Get → Open/Remove → removed. Not tested: ShyVortex's recipe (177 MB), OpenNR
     Installer and SCSKiller downloads, Steam/driver app launching, the narrow-window tabs, a real game.
 
+- **1.8.0-test.3 (2026-11-15), not released: Store needs, Get everything, "Did it work?".** Package in `releases\1.8.0-test.3`.
+  - store.v2.json `needs` per entry (`Core/Store/StoreNeeds.cs`, `StoreNeed.Parse`): store:<id> (got first; must exist in the
+    store or the entry is rejected), runtime:<id> (fixed list `Runtimes`: vcredist-x64, dotnet-desktop-<6+>, reshade-addon),
+    driver:<vendor>>=<version> (published version: NVIDIA 617.42 / Adrenalin 26.x / Intel; only for that vendor's cards),
+    sdk:amd-hip-<x.y> (`Sdks`: checked via ROCm folder / HIP_PATH, never installed), user-file:<name> (the recipe's step),
+    game:dlss-fg|dx12|dx11|vulkan|dx12|vulkan|step:<text>, os:<build>, gpu:<vendor>[/<gen>]; "@gpu:…" limits any need.
+    `verify` {logs (under {GameFolder}/{OptiScalerFolder}, * only in the name), success, errors[{text, says}]} (`StoreVerify`,
+    only on entries that go into games).
+  - App `Services/StoreNeedsService.cs`: `Checklist` (✓/✗ + button per need; per-game ones as ⓘ), `Blocker`, `PlanFor`
+    (steps + "Left for you"), `GetEverythingAsync` (switches, OptiScaler, dependency apps/downloads, runtimes, the entry; record
+    `data\store\gets.json`), `Undo` (apps, downloads not in use, switches; shared runtimes stay and are listed),
+    `ForgetSwitches` (after Undo set-up), `InstallRuntimeAsync` (Microsoft hosts only; vcredist from aka.ms + Microsoft
+    signature, .NET from the release metadata with SHA-512 + signature; `/install /quiet /norestart` with runas; exit 0/3010/
+    1638 = done; file deleted after). reshade-addon is on the list but no entry uses it: it's only checked per game and links
+    to reshade.me (no automatic install written). `StoreSetup` uses needs (dependency add-ons added first, game: checks, PC
+    blockers "First: …"); Set up runs Get everything first. Store page: `NeedsPanel`, "Get everything", "Check again",
+    "Undo Get everything"; apps' Get goes through Get everything when they need more. `AppServices.RefreshDriver`.
+  - Game page `StoreInGameView`: verify line ("<name> is running" / error in plain words / no sign) + Report a problem;
+    re-read on Loaded and window activation.
+  - **Needs as set** (from READMEs/files, 2026-11-15): anr store:optiscaler-test-builds, game:dx12|vulkan, game:dlss-fg
+    (**no vcredist**: its DLL imports no VC++ runtime and its README lists none); amd-nr store:optiscaler, gpu:amd/RDNA 4|3|2,
+    driver:amd>=26.9.1, sdk:amd-hip-7.2@gpu:amd/RDNA 2, game:dx12|dx11|vulkan (README describes 0.3.5.x; pin is Alpha0.3.2);
+    optipatcher store:optiscaler + GameSupport step; dittosr store:optiscaler-test-builds, game:dx12 + pick-in-menu step;
+    optiscaler-nr-presr-mfg store:optiscaler, driver:nvidia>=616.56, user-file:nvngx_dlssnr.dll@gpu:nvidia + Insert step;
+    scskiller os:19041, gpu:nvidia|amd; magpie os:18362; opennr-installer gpu:amd/RDNA 4|3|2, sdk:amd-hip-7.2@gpu:amd/RDNA 2
+    (**no .NET**: README says the exe "needs nothing else installed"). Verify: anr (nr_fg-*.log; texts from strings in its DLL,
+    not a real log), amd-nr (amd_bridge.log / lmxxf_backend.log, README texts), dittosr (dittosr.log, README text).
+  - **Named exception, bundled NVIDIA files** (user's decision 2026-11-15): a recipe may download an author's own release zip
+    that bundles NVIDIA files only if Upshift never extracts, keeps or installs them (store unpack skips them by name/folder and
+    deletes NVIDIA-signed DLLs; the zip is deleted) and the user supplies their own. Used by ShyVortex's fork only.
+  - Tested: harness 282/282 (section 11: needs rules, store-id check, AppliesTo/@gpu, driver/OS/game/card checks, runtimes list,
+    .NET 10 metadata, the real vc_redist download passing / a changed copy failing the signature, verify states). App on
+    throwaway data: DittoSR Get everything (allow test builds + download v0.4.2) and Undo (both back), ANR Set up on FG Lab
+    (runs Get everything first) → stand-in nr_fg logs → "is running" / crash text + Report a problem → Undo set-up 0
+    differences, AMD-NR checklist (driver 26.11.1 ✓, HIP need skipped on RDNA 4). **Not tested: actually running a runtime
+    installer** (no entry needs one, and it would change this PC's Windows), dotnet download, sdk/driver links, a real game log.
+
 ## Next
 
 1. **DLSS 5 follow-ups:**

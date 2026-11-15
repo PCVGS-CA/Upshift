@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "updated": "2026-11-17T18:00Z",
-  "notes": "The Upscaler Store for Upshift 1.8+ (store.json stays frozen for 1.7.0). Fetched from main like catalog.v2.json, used when newer than the built-in copy. Every entry is checked when loaded (StoreCatalog.Problems); one that breaks a rule is left out. Types: recipe, author-setup (Experimental only), user-supplied, app, driver-feature, link-only (no usable release yet), builtin. Recipe steps: download, extract (\"only\" limits what's unpacked), copy, rename, ini-set, user-file, requires, message. Paths: {GameFolder}, {OptiScalerFolder}, {UpshiftData}\\<entry id>. Bump \"updated\" with every change.",
+  "updated": "2026-11-18T18:00Z",
+  "notes": "The Upscaler Store for Upshift 1.8+ (store.json stays frozen for 1.7.0). Fetched from main like catalog.v2.json, used when newer than the built-in copy. Every entry is checked when loaded (StoreCatalog.Problems); one that breaks a rule is left out. Types: recipe, author-setup (Experimental only), user-supplied, app, driver-feature, link-only (no usable release yet), builtin. Recipe steps: download, extract (\"only\" limits what's unpacked), copy, rename, ini-set, user-file, requires, message. Paths: {GameFolder}, {OptiScalerFolder}, {UpshiftData}\\<entry id>. \"needs\": store:<id>, runtime:<id> (vcredist-x64, dotnet-desktop-<n>, reshade-addon only), driver:<vendor>>=<version>, sdk:<id>, user-file:<name>, game:<dlss-fg|dx12|dx11|vulkan|step:text>, os:<build>, gpu:<vendor>[/<generation>]; \"@gpu:…\" limits a need to some cards. \"verify\": {logs, success, errors[{text, says}]}. Bump \"updated\" with every change.",
   "entries": [
     {
       "id": "optiscaler",
@@ -186,9 +186,33 @@
           "text": "Turn on frame generation in the game's own menu."
         }
       ],
-      "gameNeeds": [
-        "dlss-fg"
-      ]
+      "needs": [
+        "store:optiscaler-test-builds",
+        "game:dx12|vulkan",
+        "game:dlss-fg"
+      ],
+      "verify": {
+        "logs": [
+          "{OptiScalerFolder}\\custom\\Apex Neural Rendering FG\\dlssg\\nr_fg-*.log"
+        ],
+        "success": [
+          "DLSS-G provider in"
+        ],
+        "errors": [
+          {
+            "text": "SIGABRT",
+            "says": "it crashed in this game. Its log has the details for the report."
+          },
+          {
+            "text": "nr_fg.ini: unknown key",
+            "says": "your nr_fg.ini has a setting this ANR version doesn't know. Remove ANR and add it again to reset it."
+          },
+          {
+            "text": "Swap chain has not been created with",
+            "says": "the game's swap chain isn't one ANR can generate frames for."
+          }
+        ]
+      }
     },
     {
       "id": "amd-nr",
@@ -277,7 +301,29 @@
           "type": "message",
           "text": "Press Home in the game to turn AMD-NR on and off."
         }
-      ]
+      ],
+      "needs": [
+        "store:optiscaler",
+        "gpu:amd/RDNA 4|RDNA 3|RDNA 2",
+        "driver:amd>=26.9.1",
+        "sdk:amd-hip-7.2@gpu:amd/RDNA 2",
+        "game:dx12|dx11|vulkan"
+      ],
+      "verify": {
+        "logs": [
+          "{GameFolder}\\amd_bridge.log",
+          "{GameFolder}\\lmxxf_backend.log"
+        ],
+        "success": [
+          "lmxxf inputs:"
+        ],
+        "errors": [
+          {
+            "text": "HIP is not available",
+            "says": "AMD's HIP isn't available. Use AMD's own Adrenalin driver (some handheld makers' drivers leave HIP out)."
+          }
+        ]
+      }
     },
     {
       "id": "optipatcher",
@@ -322,6 +368,10 @@
           "type": "message",
           "text": "Restart the game; OptiPatcher only acts in the games it supports."
         }
+      ],
+      "needs": [
+        "store:optiscaler",
+        "game:step:Works only in the games on OptiPatcher's GameSupport list."
       ]
     },
     {
@@ -379,7 +429,21 @@
           "type": "message",
           "text": "In the game, open OptiScaler's menu (Insert) and pick DittoSR as the upscaler."
         }
-      ]
+      ],
+      "needs": [
+        "store:optiscaler-test-builds",
+        "game:dx12",
+        "game:step:Open OptiScaler's menu (Insert) and pick DittoSR as the upscaler."
+      ],
+      "verify": {
+        "logs": [
+          "{OptiScalerFolder}\\custom\\DittoSR\\ffx\\dittosr.log"
+        ],
+        "success": [
+          "DittoSR ran"
+        ],
+        "errors": []
+      }
     },
     {
       "id": "optiscaler-nr-presr-mfg",
@@ -477,6 +541,12 @@
           "type": "message",
           "text": "Press Insert in the game to turn on neural rendering (NVIDIA RTX with your nvngx_dlssnr.dll) or frame generation."
         }
+      ],
+      "needs": [
+        "store:optiscaler",
+        "driver:nvidia>=616.56",
+        "user-file:nvngx_dlssnr.dll@gpu:nvidia",
+        "game:step:Press Insert in the game to turn on neural rendering (NVIDIA) or frame generation."
       ]
     },
     {
@@ -486,7 +556,16 @@
       "repo": "https://github.com/BlueHeisenberg/SCSKiller",
       "license": "GPL-3.0",
       "description": "Shader stutter fix tool.",
-      "gpus": [],
+      "gpus": [
+        {
+          "vendor": "nvidia",
+          "generations": []
+        },
+        {
+          "vendor": "amd",
+          "generations": []
+        }
+      ],
       "apis": [],
       "status": "Beta",
       "type": "app",
@@ -495,7 +574,11 @@
         "asset": "^SCSKiller-[\\d.]+-Portable\\.zip$",
         "tag": "latest",
         "run": "SCSKiller.exe"
-      }
+      },
+      "needs": [
+        "os:19041",
+        "gpu:nvidia|amd"
+      ]
     },
     {
       "id": "magpie",
@@ -513,7 +596,10 @@
         "asset": "^Magpie-v[\\d.]+-x64\\.zip$",
         "tag": "latest",
         "run": "Magpie.exe"
-      }
+      },
+      "needs": [
+        "os:18362"
+      ]
     },
     {
       "id": "opennr-installer",
@@ -540,7 +626,11 @@
         "asset": "^OpenNR-Installer\\.exe$",
         "tag": "latest",
         "run": "OpenNR-Installer.exe"
-      }
+      },
+      "needs": [
+        "gpu:amd/RDNA 4|RDNA 3|RDNA 2",
+        "sdk:amd-hip-7.2@gpu:amd/RDNA 2"
+      ]
     },
     {
       "id": "lossless-scaling",

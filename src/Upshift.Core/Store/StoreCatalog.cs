@@ -42,6 +42,18 @@ public sealed class StoreCatalog
             var problem = Problems(entry).FirstOrDefault() ?? (ids.Add(entry.Id) ? null : "the id is used twice");
             if (problem is null) kept.Add(entry); else rejected.Add((entry.Id, problem));
         }
+        // store:<id> needs must name an entry that's in this store (and loaded), repeated until nothing changes.
+        for (var changed = true; changed;)
+        {
+            changed = false;
+            foreach (var entry in kept.ToList())
+                if (StoreNeeds.For(entry).FirstOrDefault(n => n.Kind == "store" && !kept.Any(k => k.Id == n.Value)) is { } missing)
+                {
+                    kept.Remove(entry);
+                    rejected.Add((entry.Id, $"need \"{missing.Raw}\" names an entry that isn't in this store"));
+                    changed = true;
+                }
+        }
         return new StoreCatalog { Updated = file.Updated, Entries = kept, Rejected = rejected, FromDownload = fromDownload };
     }
 
@@ -143,6 +155,9 @@ public sealed class StoreCatalog
         if (e.Type != StoreTypes.UserSupplied && e.UserFile is not null) p.Add("only user-supplied entries have a user file");
         if (e.Type != StoreTypes.Builtin && e.Builtin is not null) p.Add("only builtin entries name a built-in page");
         foreach (var need in e.GameNeeds ?? new()) if (need != "dlss-fg") p.Add($"unknown game need \"{need}\"");
+        p.AddRange(StoreNeeds.Problems(e));
+        p.AddRange(StoreVerify.Problems(e));
+        if (e.Verify is not null && !e.Installable) p.Add("only entries that go into games have a verify");
         if (e.Type != StoreTypes.App && e.App is not null) p.Add("only app entries have an app");
         if (e.Type != StoreTypes.DriverFeature && e.Driver is not null) p.Add("only driver-feature entries name a driver");
         if (e.Section is not null && (e.Section != StoreTypes.DriverSection || e.Type != StoreTypes.LinkOnly)) p.Add("only link-only entries have a section, and it can only be \"driver\"");

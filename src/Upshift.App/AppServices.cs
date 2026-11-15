@@ -173,6 +173,9 @@ public static class AppServices
         : _driver ??= DriverDetails.Read(Gpu);
     private static DriverDetails? _driver;
 
+    /// <summary>Reads the driver again (the Store's "Check again" after a driver update).</summary>
+    public static void RefreshDriver() => _driver = null;
+
     /// <summary>AMD's official FSR 4.1 (Adrenalin 26.10.1) on the effective card. Never throws.</summary>
     public static OfficialFsr4 OfficialFsr4
     {

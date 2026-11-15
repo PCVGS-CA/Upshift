@@ -353,6 +353,11 @@ public sealed partial class StorePage : Page
         }
         var app = StoreService.AppInstalled(e);
         var newest = StoreService.NewestKnown(e.Id);
+        if (StoreNeeds.For(e).Count > 0)
+        {
+            Detail.Children.Add(new TextBlock { Text = "What it needs", FontSize = 13, FontWeight = FontWeights.SemiBold });
+            NeedsPanel(e, status);
+        }
         Detail.Children.Add(Checkmark(app is not null, app is null ? "Not in Upshift's folder" : $"Version {app.Version}" + (app.Released is { } r ? $" ({r.LocalDateTime:d MMM yyyy})" : "")));
         if (app is null)
         {
@@ -391,8 +396,11 @@ public sealed partial class StorePage : Page
     private async Task GetAppAsync(StoreEntry e)
     {
         if (_busy) return;
-        if (e.Status == "Experimental" && !await NoticeOnceAsync(e)) return;
         var status = Descendants(Detail).OfType<TextBlock>().LastOrDefault() ?? Line("");
+        // Anything else it needs first (another app, a runtime): Get everything, with its one confirmation.
+        if (StoreNeedsService.Blocker(e) is { } blocker) { await Message($"{e.Name} can't be got yet", $"First: {blocker.Text}."); return; }
+        if (StoreNeedsService.PlanFor(e).Steps.Count > 1) { await GetEverythingAsync(e, status); return; }
+        if (e.Status == "Experimental" && !await NoticeOnceAsync(e)) return;
         await RunAsync(status, p => StoreService.GetAppAsync(e, p), $"{e.Name} wasn't added");
     }
 
@@ -417,22 +425,7 @@ public sealed partial class StorePage : Page
     {
         Detail.Children.Add(Heading("Add to a game"));
         var status = Line(_status);
-        foreach (var check in StoreSetup.Checklist(e))
-        {
-            var row = new Grid { ColumnSpacing = 8 };
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.Children.Add(Checkmark(check.Done, check.Text));
-            if (!check.Done && check.Action is { } action)
-            {
-                var fix = new Button { Content = check.ActionLabel, IsEnabled = !_busy, Padding = new Thickness(10, 3, 10, 3) };
-                AutomationProperties.SetName(fix, $"{check.ActionLabel}: {check.Text}");
-                fix.Click += async (_, _) => await FixAsync(e, action, status);
-                Grid.SetColumn(fix, 1);
-                row.Children.Add(fix);
-            }
-            Detail.Children.Add(row);
-        }
+        NeedsPanel(e, status);
 
         var states = AppServices.Library.Current.Select(g => StoreSetup.ForGame(e, g)).ToList();
         var shown = states.Where(s => s.Kind != StoreSetup.GameKind.Blocked)
@@ -457,6 +450,85 @@ public sealed partial class StorePage : Page
             Helpers.Sections.Bind(expander, "store.blockedGames");
             Detail.Children.Add(expander);
         }
+    }
+
+    /// <summary>Every need with ✓/✗ and the button that fixes it, then "Get everything" (or its Undo).</summary>
+    private void NeedsPanel(StoreEntry e, TextBlock status)
+    {
+        var checks = StoreNeedsService.Checklist(e);
+        foreach (var check in checks)
+        {
+            var row = new Grid { ColumnSpacing = 8 };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.Children.Add(check.PerGame ? Info(check.Text) : Checkmark(check.Done, check.Text));
+            if ((!check.Done || check.PerGame) && check.Action is { } action)
+            {
+                var fix = new Button { Content = check.ActionLabel, IsEnabled = !_busy, Padding = new Thickness(10, 3, 10, 3) };
+                AutomationProperties.SetName(fix, $"{check.ActionLabel}: {check.Text}");
+                fix.Click += async (_, _) => await FixAsync(e, action, status);
+                Grid.SetColumn(fix, 1);
+                row.Children.Add(fix);
+            }
+            Detail.Children.Add(row);
+        }
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 4, 0, 0) };
+        var plan = StoreNeedsService.PlanFor(e);
+        if (plan.Steps.Count > 0)
+        {
+            var all = new Button { Content = "Get everything", Style = Accent, IsEnabled = !_busy };
+            AutomationProperties.SetName(all, $"Get everything for {e.Name}");
+            all.Click += async (_, _) => await GetEverythingAsync(e, status);
+            buttons.Children.Add(all);
+        }
+        if (checks.Any(c => !c.Done && !c.Automatic && !c.PerGame))
+        {
+            var again = new Button { Content = "Check again", IsEnabled = !_busy };
+            again.Click += (_, _) => { AppServices.RefreshDriver(); ShowDetail(); };
+            buttons.Children.Add(again);
+        }
+        if (StoreNeedsService.RecordFor(e) is not null)
+        {
+            var undo = new Button { Content = "Undo Get everything", IsEnabled = !_busy };
+            AutomationProperties.SetName(undo, $"Undo Get everything for {e.Name}");
+            undo.Click += async (_, _) =>
+            {
+                if (!await Confirm($"Undo Get everything for {e.Name}?",
+                        "Upshift removes what it got for this entry (apps, downloads, the switches it turned on) unless a game or another entry still uses them. " +
+                        "Shared runtimes (Visual C++, .NET) stay installed, because other programs use them too.", "Undo")) return;
+                var summary = StoreNeedsService.Undo(e);
+                Fill();
+                await Message($"Undo for {e.Name}", summary);
+            };
+            buttons.Children.Add(undo);
+        }
+        if (buttons.Children.Count > 0) Detail.Children.Add(buttons);
+    }
+
+    /// <summary>"Get everything": one confirmation listing exactly what will be downloaded and installed, and what's left for you.</summary>
+    private async Task GetEverythingAsync(StoreEntry e, TextBlock status)
+    {
+        var plan = StoreNeedsService.PlanFor(e);
+        var text = "Upshift will:\n" + string.Join("\n", plan.Steps.Select((s, i) => $"{i + 1}. {s}")) +
+                   (plan.Left.Count == 0 ? "" : "\n\nLeft for you:\n" + string.Join("\n", plan.Left.Select(l => "• " + l))) +
+                   (plan.Steps.Any(s => s.Contains("for all of Windows")) ? "\n\nRuntimes are the only things Upshift installs for all of Windows: official ones from a fixed list, checked before they run." : "") +
+                   (e.Status != "Stable" ? $"\n\n{e.Name} is {e.Status.ToLowerInvariant()} and from a third party ({e.Author})." : "") +
+                   (plan.Steps.Any(s => s.Contains("test builds")) ? $"\n\n{TestBuilds.NoticeText}" : "") +
+                   (plan.Steps.Any(s => s.Contains("ANR")) ? $"\n\n{Anr.Notice}" : "") +
+                   "\n\nUndo Get everything takes it back.";
+        if (!await Confirm($"Get everything for {e.Name}?", text, "Get everything")) return;
+        if (e.Status == "Experimental") MarkNoticeShown(e);
+        await RunAsync(status, p => StoreNeedsService.GetEverythingAsync(e, p), $"{e.Name}: not everything was got",
+            success: e.Type == StoreTypes.App ? $"{e.Name} is ready" : $"{e.Name} is ready to add to a game");
+    }
+
+    private static FrameworkElement Info(string text)
+    {
+        var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
+        panel.Children.Add(new FontIcon { Glyph = "\uE946", FontSize = 13, Foreground = Subtle() });
+        panel.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = 290, FontSize = 13 });
+        AutomationProperties.SetName(panel, "Per game: " + text);
+        return panel;
     }
 
     private FrameworkElement GameRow(StoreEntry e, StoreSetup.GameState state, TextBlock status)
@@ -546,9 +618,41 @@ public sealed partial class StorePage : Page
                     return null;
                 });
                 return;
+            case "download" when e.Type == StoreTypes.App:
+                await GetAppAsync(e);
+                return;
             case "download":
                 if (e.Status == "Experimental" && !await NoticeOnceAsync(e)) return;
                 await RunAsync(status, async p => { await StoreService.DownloadAsync(e, p); return null; }, $"{e.Name} wasn't downloaded");
+                return;
+            case { } a when a.StartsWith("get-app:") && StoreService.Store.Find(a[8..]) is { } depApp:
+                await RunAsync(status, p => StoreService.GetAppAsync(depApp, p), $"{depApp.Name} wasn't added");
+                return;
+            case { } a when a.StartsWith("download:") && StoreService.Store.Find(a[9..]) is { } dep:
+                await RunAsync(status, async p => { await StoreService.DownloadAsync(dep, p); return null; }, $"{dep.Name} wasn't downloaded");
+                return;
+            case { } a when a.StartsWith("open:") && StoreService.Store.Find(a[5..]) is { } other:
+                _selected = other;
+                FitsSwitch.IsOn = false;
+                Fill();
+                return;
+            case { } a when a.StartsWith("runtime:") && Runtimes.Find(a[8..]) is { } runtime:
+                if (!await Confirm($"Install {runtime.Name}?",
+                        $"Upshift downloads {runtime.Name} ({runtime.Size}) from {runtime.Vendor}'s own address, checks its signature" +
+                        (runtime.Id.StartsWith("dotnet") ? " and Microsoft's published hash" : "") +
+                        ", and installs it for all of Windows. Windows asks for permission. Runtimes from this fixed list are the only things Upshift installs outside a game or its own folder; " +
+                        "Undo leaves it installed, because other programs use it too.", "Install")) return;
+                await RunAsync(status, p => StoreNeedsService.InstallRuntimeAsync(runtime.Id, p), $"{runtime.Name} wasn't installed");
+                return;
+            case { } a when a.StartsWith("runtime-page:") && Runtimes.Find(a[13..]) is { } page:
+                await Windows.System.Launcher.LaunchUriAsync(new Uri(page.Page));
+                return;
+            case { } a when a.StartsWith("driver:"):
+                await Windows.System.Launcher.LaunchUriAsync(new Uri(StoreNeedsService.DriverPage(a[7..])));
+                return;
+            case { } a when a.StartsWith("sdk:") && Sdks.Find(a[4..]) is { } sdk:
+                await Windows.System.Launcher.LaunchUriAsync(new Uri(sdk.Page));
+                await Message(sdk.Name, $"Install {sdk.Name} from AMD's page, then press Check again. Upshift never installs SDKs.");
                 return;
             default:
                 if (action.StartsWith("user-file:") && StoreService.UserFileSteps(e).FirstOrDefault(s => s.FileName == action["user-file:".Length..]) is { } step)
@@ -574,6 +678,7 @@ public sealed partial class StorePage : Page
         var pc = StoreSetup.PcSteps(e);
         var steps = pc.Concat(state.Steps).ToList();
         var text = $"Upshift will do this for {state.Game.Name}:\n\n" + string.Join("\n", steps.Select((s, i) => $"{i + 1}. {s}")) +
+                   (StoreNeedsService.PlanFor(e).Left is { Count: > 0 } left ? "\n\nLeft for you:\n" + string.Join("\n", left.Select(l => "• " + l)) : "") +
                    "\n\nUndo set-up (in this list afterwards) reverses all of it." +
                    (e.Status != "Stable" ? $"\n\n{e.Name} is {e.Status.ToLowerInvariant()} and from a third party ({e.Author}). It may crash games." : "") +
                    (pc.Any(s => s.Contains("test builds")) ? $"\n\n{TestBuilds.NoticeText}" : "") +

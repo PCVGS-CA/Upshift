@@ -35,6 +35,10 @@ public sealed class StoreEntry
     /// <summary>recipe, author-setup, user-supplied, app, driver-feature, link-only or builtin.</summary>
     public string Type { get; set; } = "link-only";
     public string? Notes { get; set; }
+    /// <summary>What it needs, each "kind:value" (see <see cref="StoreNeed"/>): store items and runtimes are got first, the rest checked or shown as steps.</summary>
+    public List<string>? Needs { get; set; }
+    /// <summary>"Did it work?": its log and the texts that say so.</summary>
+    public VerifySpec? Verify { get; set; }
     /// <summary>What a game itself must have: "dlss-fg" (DLSS frame generation in its files). Older copies ignore this field.</summary>
     public List<string>? GameNeeds { get; set; }
     /// <summary>Link-only entries: "driver" puts it under Driver features (a setting in the graphics driver's own app); otherwise Other projects.</summary>

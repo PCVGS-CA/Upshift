@@ -15,6 +15,14 @@ namespace Upshift.App.Views;
 /// </summary>
 public sealed class StoreInGameView : CardPart
 {
+    public StoreInGameView()
+    {
+        // "Did it work?" is read again when the page shows and when Upshift comes back to the front (after the game ran).
+        void Activated() => DispatcherQueue?.TryEnqueue(Rebuild);
+        Loaded += (_, _) => { AppServices.WindowActivated += Activated; Rebuild(); };
+        Unloaded += (_, _) => AppServices.WindowActivated -= Activated;
+    }
+
     protected override void Build()
     {
         var card = Card;
@@ -30,6 +38,32 @@ public sealed class StoreInGameView : CardPart
             var date = installed.Released is { } r ? $" · released {r.LocalDateTime:d MMM yyyy}" : "";
             row.Children.Add(Text($"{installed.Name} {installed.Version}{date}" + (StoreService.IsHeld(card.Info, installed.EntryId) ? " · kept on this version" : ""), bold: true));
             if (installed.Message is { Length: > 0 } message) row.Children.Add(Text(message, subtle: true));
+            // "Did it work?": its log after the game ran, a known error in plain words, or that it's running.
+            if (entry?.Verify is not null && card.Info.TargetDir is { } dir)
+            {
+                var check = StoreVerify.Check(entry, dir, installed.AddedUtc);
+                var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+                line.Children.Add(new FontIcon
+                {
+                    FontSize = 13, VerticalAlignment = VerticalAlignment.Center,
+                    Glyph = check.Kind switch { VerifyKind.Running => "\uE73E", VerifyKind.Error => "\uE783", _ => "\uE946" },
+                    Foreground = check.Kind switch
+                    {
+                        VerifyKind.Running => Helpers.Ui.Brush("#1F8A4C"), VerifyKind.Error => Helpers.Ui.Brush("#B3261E"),
+                        _ => (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["SubtleTextBrush"]
+                    }
+                });
+                line.Children.Add(Text(check.Message, subtle: check.Kind is VerifyKind.NotRunYet));
+                AutomationProperties.SetName(line, check.Message);
+                row.Children.Add(line);
+                if (check.Kind is VerifyKind.Error or VerifyKind.NoSign)
+                {
+                    var report = new Button { Content = "Report a problem" };
+                    AutomationProperties.SetName(report, $"Report a problem with {installed.Name}");
+                    report.Click += async (_, _) => { if (XamlRoot is not null) await ReportDialog.ShowAsync(XamlRoot, card); };
+                    row.Children.Add(report);
+                }
+            }
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
             var pretend = AppServices.PretendGpu is not null;
             if (entry is not null && StoreService.PreviousOf(entry, installed.Version) is { } previous)

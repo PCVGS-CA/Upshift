@@ -83,6 +83,17 @@ public static class StoreService
         return d.Tag == "latest" ? AppServices.Components.Downloaded(component).Any() : AppServices.Components.TryGetCached(component, d.Tag) is not null;
     });
 
+    /// <summary>Deletes every downloaded version of the entry's downloads (Undo of Get everything, when no game uses it).</summary>
+    public static void DeleteDownloads(StoreEntry entry)
+    {
+        foreach (var (id, asset, _) in Downloads(entry))
+        {
+            var component = Component(entry, id, asset);
+            foreach (var cached in AppServices.Components.Downloaded(component).ToList())
+                try { AppServices.Components.Remove(component, cached.Version); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
     /// <summary>Downloads what the entry needs now (the Store's "Download" before adding it to a game).</summary>
     public static async Task DownloadAsync(StoreEntry entry, IProgress<string>? progress) => await EnsureAsync(entry, null, progress);
 
