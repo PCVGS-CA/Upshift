@@ -1,8 +1,7 @@
 {
   "schema": 1,
-  "updated": "2026-11-14T18:00Z",
+  "updated": "2026-11-16T18:00Z",
   "notes": "Upshift's built-in catalog. Upshift will later download a newer version of this file from its GitHub repo, so new forks and GPU support can be added without releasing a new version. The userAgent values below are fallbacks; the app sends Upshift/<its version>.",
-
   "components": [
     {
       "id": "optiscaler",
@@ -36,7 +35,11 @@
       "assetPattern": "(?i)^OptiScaler-DLSS5-[\\d.]+-win-x64\\.zip$",
       "pinnedVersion": "v1.2.1",
       "installable": true,
-      "packageFiles": [ "OptiScaler.dll", "OptiScaler.ini", "nvngx.dll_dlssnr.dll" ],
+      "packageFiles": [
+        "OptiScaler.dll",
+        "OptiScaler.ini",
+        "nvngx.dll_dlssnr.dll"
+      ],
       "overlay": true,
       "notes": "Checked v1.2.1 (2026-10-14, GPL-3.0, zip SHA-256 0d5b2488...ec6, also GitHub's digest): DLSS5-Optimised\\ with OptiScaler.dll (the fork's own OptiScaler build), OptiScaler.ini and the forwarder nvngx.dll_dlssnr.dll, plus its own installer (INSTALL.bat, install.py), README and tools\\, which Upshift never copies (packageFiles). No FSR/XeSS/fakenvapi files, so it goes on top of the installed OptiScaler (overlay). No nvngx_dlssnr.dll. [DlssNr] has the keys Upshift writes (Enabled, ToggleKey, TransferStrength, ColourStrength, WorkingScale) plus PreSr, CacheEnabled, CacheInterval, Passes, Style and more; its installer sets PreSr=true, CacheEnabled=true, CacheInterval=1 (its Quality preset). Official OptiScaler has no Neural Rendering yet (v0.9.4; PR #1116 open on 2026-10-14)."
     },
@@ -122,44 +125,203 @@
       "notes": "The SDK version isn't the DLLs' version: SDK 3.0.2 has libxess.dll 2.0.2.68, libxess_fg.dll 1.3.1.78 and libxell.dll 1.3.2.10. SDK 1.3.1's zip is XeSS_SDK-1.3.1.zip with the files under XeSS_SDK-1.3.1/bin/."
     }
   ],
-
   "upscalerFiles": {
     "notes": "Newer copies of upscaler DLLs that games ship. A game's file is only replaced by one with the same name, never added, and only when its version is in [minVersion, belowVersion) and older than 'version'. Checked 2026-09-28: DLSS 2.0+ SR and 3.5+ RR use the same NGX interface (DLSS 1.x doesn't). FSR 3.1's amd_fidelityfx_dx12/vk.dll (1.0.x) go to 3.1.4, the last single-DLL release; SDK 2.x's loader needs the separate upscaler DLL next to it, which would mean adding files. XeSS stays within its major version (Intel: a major version 'indicates a new API, and potentially a break'), and XeSS 1.x only from 1.3 (1.3 changed the resolution scaling). DLSS Frame Generation isn't offered: it's paired with the game's Streamline version. All sources are 64-bit. 2026-11-11: AMD FSR SDK 2.4.0 (FSR Upscaling 4.1.2, Frame Generation 4.0.2) replaces 2.3.0 for the SDK 2.x DLLs, and its Vulkan DLLs (loader_vk 1.0.2, upscaler_vk 4.1.2, framegeneration_vk 4.0.2) are offered too. Versions are the files' own, read from the signed DLLs (all signed by Advanced Micro Devices).",
     "signers": {
-      "Dlss": [ "NVIDIA Corporation" ],
-      "Fsr": [ "Advanced Micro Devices", "Advanced Micro Devices, Inc.", "Advanced Micro Devices Inc." ],
-      "Xess": [ "Intel Corporation" ]
+      "Dlss": [
+        "NVIDIA Corporation"
+      ],
+      "Fsr": [
+        "Advanced Micro Devices",
+        "Advanced Micro Devices, Inc.",
+        "Advanced Micro Devices Inc."
+      ],
+      "Xess": [
+        "Intel Corporation"
+      ]
     },
     "sources": [
-      { "file": "nvngx_dlss.dll", "family": "Dlss", "version": "310.9.1", "minVersion": "2.0", "componentId": "nvidia-dlss", "tag": "v310.9.1", "repoPath": "lib/Windows_x86_64/rel/nvngx_dlss.dll" },
-      { "file": "nvngx_dlssd.dll", "family": "Dlss", "version": "310.9.1", "minVersion": "3.5", "componentId": "nvidia-dlss", "tag": "v310.9.1", "repoPath": "lib/Windows_x86_64/rel/nvngx_dlssd.dll" },
-      { "file": "amd_fidelityfx_dx12.dll", "family": "Fsr", "version": "1.0.1.41314", "minVersion": "1.0", "belowVersion": "2.0", "componentId": "amd-fidelityfx", "tag": "v1.1.4", "repoPath": "PrebuiltSignedDLL/amd_fidelityfx_dx12.dll" },
-      { "file": "amd_fidelityfx_vk.dll", "family": "Fsr", "version": "1.0.1.41314", "minVersion": "1.0", "belowVersion": "2.0", "componentId": "amd-fidelityfx", "tag": "v1.1.4", "repoPath": "PrebuiltSignedDLL/amd_fidelityfx_vk.dll" },
-      { "file": "amd_fidelityfx_loader_dx12.dll", "family": "Fsr", "version": "2.3.0.4555", "minVersion": "2.0", "belowVersion": "3.0", "componentId": "amd-fidelityfx", "tag": "v2.4.0", "repoPath": "Kits/FidelityFX/signedbin/amd_fidelityfx_loader_dx12.dll" },
-      { "file": "amd_fidelityfx_upscaler_dx12.dll", "family": "Fsr", "version": "4.1.2.4555", "minVersion": "4.0", "belowVersion": "5.0", "componentId": "amd-fidelityfx", "tag": "v2.4.0", "repoPath": "Kits/FidelityFX/signedbin/amd_fidelityfx_upscaler_dx12.dll" },
-      { "file": "amd_fidelityfx_framegeneration_dx12.dll", "family": "Fsr", "version": "4.0.2.4555", "minVersion": "4.0", "belowVersion": "5.0", "componentId": "amd-fidelityfx", "tag": "v2.4.0", "repoPath": "Kits/FidelityFX/signedbin/amd_fidelityfx_framegeneration_dx12.dll" },
-      { "file": "amd_fidelityfx_loader_vk.dll", "family": "Fsr", "version": "1.0.2.4555", "minVersion": "1.0", "belowVersion": "2.0", "componentId": "amd-fidelityfx", "tag": "v2.4.0", "repoPath": "Kits/FidelityFX/signedbin/amd_fidelityfx_loader_vk.dll" },
-      { "file": "amd_fidelityfx_upscaler_vk.dll", "family": "Fsr", "version": "4.1.2.4555", "minVersion": "4.0", "belowVersion": "5.0", "componentId": "amd-fidelityfx", "tag": "v2.4.0", "repoPath": "Kits/FidelityFX/signedbin/amd_fidelityfx_upscaler_vk.dll" },
-      { "file": "amd_fidelityfx_framegeneration_vk.dll", "family": "Fsr", "version": "4.0.2.4555", "minVersion": "4.0", "belowVersion": "5.0", "componentId": "amd-fidelityfx", "tag": "v2.4.0", "repoPath": "Kits/FidelityFX/signedbin/amd_fidelityfx_framegeneration_vk.dll" },
-      { "file": "libxess.dll", "family": "Xess", "version": "1.3.1.32", "minVersion": "1.3", "belowVersion": "2.0", "componentId": "intel-xess", "tag": "v1.3.1", "archivePath": "XeSS_SDK-1.3.1/bin/libxess.dll" },
-      { "file": "libxess.dll", "family": "Xess", "version": "2.0.2.68", "minVersion": "2.0", "belowVersion": "3.0", "componentId": "intel-xess", "tag": "v3.0.2", "archivePath": "bin/libxess.dll" },
-      { "file": "libxess_dx11.dll", "family": "Xess", "version": "2.0.2.68", "minVersion": "2.0", "belowVersion": "3.0", "componentId": "intel-xess", "tag": "v3.0.2", "archivePath": "bin/libxess_dx11.dll" },
-      { "file": "libxess_fg.dll", "family": "Xess", "version": "1.3.1.78", "minVersion": "1.0", "belowVersion": "2.0", "componentId": "intel-xess", "tag": "v3.0.2", "archivePath": "bin/libxess_fg.dll" },
-      { "file": "libxell.dll", "family": "Xess", "version": "1.3.2.10", "minVersion": "1.0", "belowVersion": "2.0", "componentId": "intel-xess", "tag": "v3.0.2", "archivePath": "bin/libxell.dll" }
+      {
+        "file": "nvngx_dlss.dll",
+        "family": "Dlss",
+        "version": "310.9.1",
+        "minVersion": "2.0",
+        "componentId": "nvidia-dlss",
+        "tag": "v310.9.1",
+        "repoPath": "lib/Windows_x86_64/rel/nvngx_dlss.dll"
+      },
+      {
+        "file": "nvngx_dlssd.dll",
+        "family": "Dlss",
+        "version": "310.9.1",
+        "minVersion": "3.5",
+        "componentId": "nvidia-dlss",
+        "tag": "v310.9.1",
+        "repoPath": "lib/Windows_x86_64/rel/nvngx_dlssd.dll"
+      },
+      {
+        "file": "amd_fidelityfx_dx12.dll",
+        "family": "Fsr",
+        "version": "1.0.1.41314",
+        "minVersion": "1.0",
+        "belowVersion": "2.0",
+        "componentId": "amd-fidelityfx",
+        "tag": "v1.1.4",
+        "repoPath": "PrebuiltSignedDLL/amd_fidelityfx_dx12.dll"
+      },
+      {
+        "file": "amd_fidelityfx_vk.dll",
+        "family": "Fsr",
+        "version": "1.0.1.41314",
+        "minVersion": "1.0",
+        "belowVersion": "2.0",
+        "componentId": "amd-fidelityfx",
+        "tag": "v1.1.4",
+        "repoPath": "PrebuiltSignedDLL/amd_fidelityfx_vk.dll"
+      },
+      {
+        "file": "amd_fidelityfx_loader_dx12.dll",
+        "family": "Fsr",
+        "version": "2.3.0.4555",
+        "minVersion": "2.0",
+        "belowVersion": "3.0",
+        "componentId": "amd-fidelityfx",
+        "tag": "v2.4.0",
+        "repoPath": "Kits/FidelityFX/signedbin/amd_fidelityfx_loader_dx12.dll"
+      },
+      {
+        "file": "amd_fidelityfx_upscaler_dx12.dll",
+        "family": "Fsr",
+        "version": "4.1.2.4555",
+        "minVersion": "4.0",
+        "belowVersion": "5.0",
+        "componentId": "amd-fidelityfx",
+        "tag": "v2.4.0",
+        "repoPath": "Kits/FidelityFX/signedbin/amd_fidelityfx_upscaler_dx12.dll"
+      },
+      {
+        "file": "amd_fidelityfx_framegeneration_dx12.dll",
+        "family": "Fsr",
+        "version": "4.0.2.4555",
+        "minVersion": "4.0",
+        "belowVersion": "5.0",
+        "componentId": "amd-fidelityfx",
+        "tag": "v2.4.0",
+        "repoPath": "Kits/FidelityFX/signedbin/amd_fidelityfx_framegeneration_dx12.dll"
+      },
+      {
+        "file": "amd_fidelityfx_loader_vk.dll",
+        "family": "Fsr",
+        "version": "1.0.2.4555",
+        "minVersion": "1.0",
+        "belowVersion": "2.0",
+        "componentId": "amd-fidelityfx",
+        "tag": "v2.4.0",
+        "repoPath": "Kits/FidelityFX/signedbin/amd_fidelityfx_loader_vk.dll"
+      },
+      {
+        "file": "amd_fidelityfx_upscaler_vk.dll",
+        "family": "Fsr",
+        "version": "4.1.2.4555",
+        "minVersion": "4.0",
+        "belowVersion": "5.0",
+        "componentId": "amd-fidelityfx",
+        "tag": "v2.4.0",
+        "repoPath": "Kits/FidelityFX/signedbin/amd_fidelityfx_upscaler_vk.dll"
+      },
+      {
+        "file": "amd_fidelityfx_framegeneration_vk.dll",
+        "family": "Fsr",
+        "version": "4.0.2.4555",
+        "minVersion": "4.0",
+        "belowVersion": "5.0",
+        "componentId": "amd-fidelityfx",
+        "tag": "v2.4.0",
+        "repoPath": "Kits/FidelityFX/signedbin/amd_fidelityfx_framegeneration_vk.dll"
+      },
+      {
+        "file": "libxess.dll",
+        "family": "Xess",
+        "version": "1.3.1.32",
+        "minVersion": "1.3",
+        "belowVersion": "2.0",
+        "componentId": "intel-xess",
+        "tag": "v1.3.1",
+        "archivePath": "XeSS_SDK-1.3.1/bin/libxess.dll"
+      },
+      {
+        "file": "libxess.dll",
+        "family": "Xess",
+        "version": "2.0.2.68",
+        "minVersion": "2.0",
+        "belowVersion": "3.0",
+        "componentId": "intel-xess",
+        "tag": "v3.0.2",
+        "archivePath": "bin/libxess.dll"
+      },
+      {
+        "file": "libxess_dx11.dll",
+        "family": "Xess",
+        "version": "2.0.2.68",
+        "minVersion": "2.0",
+        "belowVersion": "3.0",
+        "componentId": "intel-xess",
+        "tag": "v3.0.2",
+        "archivePath": "bin/libxess_dx11.dll"
+      },
+      {
+        "file": "libxess_fg.dll",
+        "family": "Xess",
+        "version": "1.3.1.78",
+        "minVersion": "1.0",
+        "belowVersion": "2.0",
+        "componentId": "intel-xess",
+        "tag": "v3.0.2",
+        "archivePath": "bin/libxess_fg.dll"
+      },
+      {
+        "file": "libxell.dll",
+        "family": "Xess",
+        "version": "1.3.2.10",
+        "minVersion": "1.0",
+        "belowVersion": "2.0",
+        "componentId": "intel-xess",
+        "tag": "v3.0.2",
+        "archivePath": "bin/libxell.dll"
+      }
     ]
   },
-
   "neuralBackends": [
     {
       "id": "amd-nr",
       "name": "AMD-NR",
       "componentId": "amd-nr",
       "vendor": "Amd",
-      "generations": [ "RDNA 4", "RDNA 3" ],
+      "generations": [
+        "RDNA 4",
+        "RDNA 3"
+      ],
       "needsNvidiaDll": false,
       "runtimes": [
-        { "id": "lmxxf", "name": "lmxxf", "iniValue": "lmxxf", "generations": [ "RDNA 4" ], "componentId": null },
-        { "id": "danielblnc", "name": "danielblnc", "iniValue": "daniel", "generations": [ "RDNA 4", "RDNA 3" ], "componentId": "amd-nr-runtime" }
+        {
+          "id": "lmxxf",
+          "name": "lmxxf",
+          "iniValue": "lmxxf",
+          "generations": [
+            "RDNA 4"
+          ],
+          "componentId": null
+        },
+        {
+          "id": "danielblnc",
+          "name": "danielblnc",
+          "iniValue": "daniel",
+          "generations": [
+            "RDNA 4",
+            "RDNA 3"
+          ],
+          "componentId": "amd-nr-runtime"
+        }
       ],
       "toggleKey": 36,
       "summary": "Uses the AMD-NR fork of OptiScaler. No NVIDIA file needed. Press Home in-game to turn it on and off."
@@ -169,7 +331,9 @@
       "name": "OptiScaler DLSS 5 (Skynizz)",
       "componentId": "optiscaler-dlss5",
       "vendor": "Nvidia",
-      "generations": [ "Blackwell" ],
+      "generations": [
+        "Blackwell"
+      ],
       "needsNvidiaDll": true,
       "requiresSignedDll": true,
       "minNvidiaDriver": "616.56",
@@ -180,14 +344,17 @@
       "name": "OptiScaler DLSS 5 (Skynizz)",
       "componentId": "optiscaler-dlss5",
       "vendor": "Nvidia",
-      "generations": [ "Ada Lovelace", "Ampere", "Turing" ],
+      "generations": [
+        "Ada Lovelace",
+        "Ampere",
+        "Turing"
+      ],
       "needsNvidiaDll": true,
       "requiresSignedDll": false,
       "minNvidiaDriver": "616.56",
       "summary": "NVIDIA's official DLSS 5 file only runs on RTX 50 cards for now. It works on this card with a modified file you supply, which can't be verified as safe. RTX 40 support is expected from NVIDIA this fall."
     }
   ],
-
   "artworkSources": {
     "userAgent": "Upshift/1.0",
     "timeoutSeconds": 20,
@@ -203,7 +370,9 @@
     "epic": {
       "catalogCachePath": "%ProgramData%/Epic/EpicGamesLauncher/Data/Catalog/catcache.bin",
       "manifestsPath": "%ProgramData%/Epic/EpicGamesLauncher/Data/Manifests",
-      "imageTypes": [ "DieselGameBoxTall" ],
+      "imageTypes": [
+        "DieselGameBoxTall"
+      ],
       "imageQuery": "?h=900&w=600&resize=1"
     },
     "steamSearch": {
@@ -219,7 +388,6 @@
       "gridsUrl": "https://www.steamgriddb.com/api/v2/grids/game/{id}?dimensions=600x900&types=static"
     }
   },
-
   "pcGamingWiki": {
     "userAgent": "Upshift/1.0 (Upshift for Windows; reads engine and upscaler info)",
     "timeoutSeconds": 20,
@@ -229,51 +397,95 @@
     "pageUrl": "https://www.pcgamingwiki.com/wiki/{title}",
     "minNameSimilarity": 0.9
   },
-
   "recommendations": {
     "notes": "Suggestions only, never requirements. First rule whose vendor and generation match wins. {gpu} is the card's name. 'upscaler' is used when the game has it; 'upscalerViaOptiScaler' when it only has other upscalers.",
     "rules": [
       {
-        "vendor": "Nvidia", "generations": [ "Blackwell", "Ada Lovelace" ],
-        "upscaler": "DLSS", "upscalerViaOptiScaler": "DLSS through OptiScaler",
+        "vendor": "Nvidia",
+        "generations": [
+          "Blackwell",
+          "Ada Lovelace"
+        ],
+        "upscaler": "DLSS",
+        "upscalerViaOptiScaler": "DLSS through OptiScaler",
         "reason": "NVIDIA's own upscaler runs on your card's Tensor cores and usually looks best.",
-        "frameGen": "DLSS FG", "frameGenReason": "RTX 40 and 50 cards can run NVIDIA's frame generation."
+        "frameGen": "DLSS FG",
+        "frameGenReason": "RTX 40 and 50 cards can run NVIDIA's frame generation."
       },
       {
-        "vendor": "Nvidia", "generations": [ "Ampere", "Turing" ],
-        "upscaler": "DLSS", "upscalerViaOptiScaler": "DLSS through OptiScaler",
+        "vendor": "Nvidia",
+        "generations": [
+          "Ampere",
+          "Turing"
+        ],
+        "upscaler": "DLSS",
+        "upscalerViaOptiScaler": "DLSS through OptiScaler",
         "reason": "NVIDIA's own upscaler runs on your card's Tensor cores and usually looks best.",
-        "frameGen": "FSR FG", "frameGenReason": "DLSS frame generation needs an RTX 40 or 50, so FSR frame generation is the one that runs here."
+        "frameGen": "FSR FG",
+        "frameGenReason": "DLSS frame generation needs an RTX 40 or 50, so FSR frame generation is the one that runs here."
       },
       {
-        "vendor": "Nvidia", "generations": [ "Turing GTX", "Older NVIDIA" ],
-        "upscaler": "XeSS", "alternative": "FSR 3",
+        "vendor": "Nvidia",
+        "generations": [
+          "Turing GTX",
+          "Older NVIDIA"
+        ],
+        "upscaler": "XeSS",
+        "alternative": "FSR 3",
         "reason": "Without Tensor cores DLSS isn't available; XeSS usually looks better than FSR 3 on these cards.",
-        "frameGen": "FSR FG", "frameGenReason": "FSR frame generation works on any recent card."
+        "frameGen": "FSR FG",
+        "frameGenReason": "FSR frame generation works on any recent card."
       },
       {
-        "vendor": "Amd", "generations": [ "RDNA 4" ],
-        "upscaler": "FSR 4", "upscalerViaOptiScaler": "FSR 4 through OptiScaler",
+        "vendor": "Amd",
+        "generations": [
+          "RDNA 4"
+        ],
+        "upscaler": "FSR 4",
+        "upscalerViaOptiScaler": "FSR 4 through OptiScaler",
         "reason": "FSR 4 is AMD's machine-learning upscaler and is made for RX 9000 cards.",
-        "frameGen": "FSR FG", "frameGenReason": "AMD's frame generation, with the FSR 4 version on RX 9000 cards."
+        "frameGen": "FSR FG",
+        "frameGenReason": "AMD's frame generation, with the FSR 4 version on RX 9000 cards."
       },
       {
-        "vendor": "Amd", "generations": [ "RDNA 3" ], "requiresOfficialFsr4": true,
-        "upscaler": "FSR 4", "upscalerViaOptiScaler": "FSR 4 through OptiScaler", "alternative": "FSR 3.1",
+        "vendor": "Amd",
+        "generations": [
+          "RDNA 3"
+        ],
+        "requiresOfficialFsr4": true,
+        "upscaler": "FSR 4",
+        "upscalerViaOptiScaler": "FSR 4 through OptiScaler",
+        "alternative": "FSR 3.1",
         "reason": "FSR 4 (INT8) is officially supported on RX 7000 desktop cards since OptiScaler 0.9.4.",
-        "frameGen": "FSR FG", "frameGenReason": "AMD's frame generation."
+        "frameGen": "FSR FG",
+        "frameGenReason": "AMD's frame generation."
       },
       {
-        "vendor": "Amd", "generations": [ "RDNA 2", "RDNA 3 integrated", "RDNA 3.5 integrated", "RDNA 2 integrated" ],
-        "upscaler": "XeSS", "alternative": "FSR 3.1",
+        "vendor": "Amd",
+        "generations": [
+          "RDNA 2",
+          "RDNA 3 integrated",
+          "RDNA 3.5 integrated",
+          "RDNA 2 integrated"
+        ],
+        "upscaler": "XeSS",
+        "alternative": "FSR 3.1",
         "reason": "XeSS or FSR 3.1 run well here. FSR 4 (INT8) is an optional extra you can try.",
-        "frameGen": "FSR FG", "frameGenReason": "AMD's frame generation."
+        "frameGen": "FSR FG",
+        "frameGenReason": "AMD's frame generation."
       },
       {
-        "vendor": "Intel", "generations": [ "Battlemage", "Alchemist", "Xe2 integrated" ],
-        "upscaler": "XeSS", "upscalerViaOptiScaler": "XeSS through OptiScaler",
+        "vendor": "Intel",
+        "generations": [
+          "Battlemage",
+          "Alchemist",
+          "Xe2 integrated"
+        ],
+        "upscaler": "XeSS",
+        "upscalerViaOptiScaler": "XeSS through OptiScaler",
         "reason": "Intel's own upscaler uses your card's XMX units and usually looks best.",
-        "frameGen": "XeSS FG", "frameGenReason": "Intel's frame generation."
+        "frameGen": "XeSS FG",
+        "frameGenReason": "Intel's frame generation."
       }
     ],
     "fallback": {
@@ -281,21 +493,58 @@
       "reason": "The game's own engine upscaler is the safest choice when no DLSS, FSR or XeSS is available."
     }
   },
-
   "dlssPresets": [
-    { "id": "M", "value": 13, "name": "DLSS 4.5 – Preset M", "minVersion": "310.5.0", "note": "Sharper, a bit slower. NVIDIA's default for Performance." },
-    { "id": "L", "value": 12, "name": "DLSS 4.5 – Preset L (Ultra Performance)", "minVersion": "310.5.0", "note": "Sharpest and most stable, but slower. NVIDIA's default for Ultra Performance." },
-    { "id": "K", "value": 11, "name": "DLSS 4 – Preset K", "minVersion": "310.2.0", "note": "Balanced quality and speed. NVIDIA's default for DLAA, Quality and Balanced." },
-    { "id": "J", "value": 10, "name": "DLSS 4 – Preset J", "minVersion": "310.1.0", "note": "Like K with slightly less ghosting but more flicker." }
+    {
+      "id": "M",
+      "value": 13,
+      "name": "DLSS 4.5 – Preset M",
+      "minVersion": "310.5.0",
+      "note": "Sharper, a bit slower. NVIDIA's default for Performance."
+    },
+    {
+      "id": "L",
+      "value": 12,
+      "name": "DLSS 4.5 – Preset L (Ultra Performance)",
+      "minVersion": "310.5.0",
+      "note": "Sharpest and most stable, but slower. NVIDIA's default for Ultra Performance."
+    },
+    {
+      "id": "K",
+      "value": 11,
+      "name": "DLSS 4 – Preset K",
+      "minVersion": "310.2.0",
+      "note": "Balanced quality and speed. NVIDIA's default for DLAA, Quality and Balanced."
+    },
+    {
+      "id": "J",
+      "value": 10,
+      "name": "DLSS 4 – Preset J",
+      "minVersion": "310.1.0",
+      "note": "Like K with slightly less ghosting but more flicker."
+    }
   ],
-
   "fsr4": {
     "notes": "FSR 4 is official on these generations, so the INT8 options are hidden there.",
-    "officialGenerations": [ "RDNA 4", "RDNA 3" ],
-    "int8Generations": [ "RDNA 2", "RDNA 3 integrated", "RDNA 3.5 integrated", "RDNA 2 integrated", "Blackwell", "Ada Lovelace", "Ampere", "Turing", "Turing GTX", "Battlemage", "Alchemist", "Xe2 integrated" ],
+    "officialGenerations": [
+      "RDNA 4",
+      "RDNA 3"
+    ],
+    "int8Generations": [
+      "RDNA 2",
+      "RDNA 3 integrated",
+      "RDNA 3.5 integrated",
+      "RDNA 2 integrated",
+      "Blackwell",
+      "Ada Lovelace",
+      "Ampere",
+      "Turing",
+      "Turing GTX",
+      "Battlemage",
+      "Alchemist",
+      "Xe2 integrated"
+    ],
     "communityInt8FileName": "amdxcffx64.dll"
   },
-
   "optiScalerWiki": {
     "compatibilityListUrl": "https://raw.githubusercontent.com/wiki/optiscaler/OptiScaler/Compatibility-List.md",
     "pageUrl": "https://raw.githubusercontent.com/wiki/optiscaler/OptiScaler/{page}.asciidoc",
@@ -304,7 +553,6 @@
     "refreshDays": 7,
     "userAgent": "Upshift/1.0"
   },
-
   "knownNvidiaNrFiles": [
     {
       "version": "310.8.0.0",
@@ -312,49 +560,129 @@
       "source": "NBA 2K27"
     }
   ],
-
   "dlssVersionNames": [
-    { "files": [ "nvngx_dlssnr.dll" ], "name": "DLSS 5" },
-    { "from": "310.5", "name": "DLSS 4.5" },
-    { "from": "310.1", "name": "DLSS 4" },
-    { "from": "3.0", "name": "DLSS 3" },
-    { "from": "2.0", "name": "DLSS 2" },
-    { "from": "1.0", "name": "DLSS 1" }
+    {
+      "files": [
+        "nvngx_dlssnr.dll"
+      ],
+      "name": "DLSS 5"
+    },
+    {
+      "from": "310.5",
+      "name": "DLSS 4.5"
+    },
+    {
+      "from": "310.1",
+      "name": "DLSS 4"
+    },
+    {
+      "from": "3.0",
+      "name": "DLSS 3"
+    },
+    {
+      "from": "2.0",
+      "name": "DLSS 2"
+    },
+    {
+      "from": "1.0",
+      "name": "DLSS 1"
+    }
   ],
-
   "guides": {
     "dlssModel": {
       "title": "Which DLSS model should I pick?",
       "rows": [
-        { "id": "preset-K", "name": "K (DLSS 4)", "text": "Sharp and clean, and the lightest of the new models.", "bestFor": "Quality, Balanced and DLAA" },
-        { "id": "preset-J", "name": "J (DLSS 4)", "text": "Like K, with slightly less ghosting but more flicker.", "bestFor": "Rarely better than K" },
-        { "id": "preset-M", "name": "M (DLSS 4.5)", "text": "Noticeably sharper and more stable than K, and costs a bit more.", "bestFor": "Performance mode" },
-        { "id": "preset-L", "name": "L (DLSS 4.5)", "text": "The sharpest and most stable, and the most expensive.", "bestFor": "Ultra Performance mode" },
-        { "id": "default", "name": "Game default", "text": "Let the game decide." },
-        { "id": "recommended", "name": "NVIDIA recommended", "text": "M for Performance, L for Ultra Performance, K for everything else." }
+        {
+          "id": "preset-K",
+          "name": "K (DLSS 4)",
+          "text": "Sharp and clean, and the lightest of the new models.",
+          "bestFor": "Quality, Balanced and DLAA"
+        },
+        {
+          "id": "preset-J",
+          "name": "J (DLSS 4)",
+          "text": "Like K, with slightly less ghosting but more flicker.",
+          "bestFor": "Rarely better than K"
+        },
+        {
+          "id": "preset-M",
+          "name": "M (DLSS 4.5)",
+          "text": "Noticeably sharper and more stable than K, and costs a bit more.",
+          "bestFor": "Performance mode"
+        },
+        {
+          "id": "preset-L",
+          "name": "L (DLSS 4.5)",
+          "text": "The sharpest and most stable, and the most expensive.",
+          "bestFor": "Ultra Performance mode"
+        },
+        {
+          "id": "default",
+          "name": "Game default",
+          "text": "Let the game decide."
+        },
+        {
+          "id": "recommended",
+          "name": "NVIDIA recommended",
+          "text": "M for Performance, L for Ultra Performance, K for everything else."
+        }
       ],
       "cardNotes": [
-        { "vendors": [ "Nvidia" ], "generations": [ "Ada Lovelace", "Blackwell" ], "text": "M and L run at full speed on your card." },
-        { "vendors": [ "Nvidia" ], "generations": [ "Turing", "Ampere" ], "text": "M and L cost more on your card; K is often the better choice." }
+        {
+          "vendors": [
+            "Nvidia"
+          ],
+          "generations": [
+            "Ada Lovelace",
+            "Blackwell"
+          ],
+          "text": "M and L run at full speed on your card."
+        },
+        {
+          "vendors": [
+            "Nvidia"
+          ],
+          "generations": [
+            "Turing",
+            "Ampere"
+          ],
+          "text": "M and L cost more on your card; K is often the better choice."
+        }
       ]
     },
     "upscaler": {
       "title": "Which upscaler should I pick?",
       "rows": [
-        { "id": "auto", "text": "OptiScaler picks its own default for this game; choose one of the others to decide yourself." },
-        { "id": "dlss", "text": "NVIDIA's upscaler, and the best-looking choice on an RTX card." },
+        {
+          "id": "auto",
+          "text": "OptiScaler picks its own default for this game; choose one of the others to decide yourself."
+        },
+        {
+          "id": "dlss",
+          "text": "NVIDIA's upscaler, and the best-looking choice on an RTX card."
+        },
         {
           "id": "xess",
           "text": "Intel's upscaler: runs on your card in a generic mode that looks better than FSR 3.1 but costs a little more.",
-          "forCard": { "Intel": "Intel's upscaler, running on your Arc card's own AI cores: the best choice on your card." }
+          "forCard": {
+            "Intel": "Intel's upscaler, running on your Arc card's own AI cores: the best choice on your card."
+          }
         },
         {
           "id": "fsr4",
           "text": "AMD's AI upscaler in its INT8 version: clearly better than FSR 3.1, but it costs more on your card.",
-          "forCard": { "RDNA 4": "AMD's newest, AI-based upscaler, made for your card: the best choice on it." }
+          "forCard": {
+            "RDNA 4": "AMD's newest, AI-based upscaler, made for your card: the best choice on it."
+          }
         },
-        { "id": "fsr31", "text": "AMD's upscaler that runs on any card: fast, but softer and with more shimmer than the AI upscalers." },
-        { "id": "fsr22", "text": "An older FSR, only worth trying if FSR 3.1 misbehaves in this game." },
+        {
+          "id": "fsr31",
+          "text": "AMD's upscaler that runs on any card: fast, but softer and with more shimmer than the AI upscalers."
+        },
+        {
+          "id": "fsr22",
+          "text": "An older FSR, only worth trying if FSR 3.1 misbehaves in this game."
+        },
         {
           "id": "helixsr",
           "name": "DLSS 3.7 via HelixSR (experimental, still in testing)",
@@ -362,54 +690,159 @@
         }
       ],
       "cardNotes": [
-        { "vendors": [ "Nvidia" ], "generations": [ "Turing", "Ampere", "Ada Lovelace", "Blackwell" ], "text": "On your card, DLSS is almost always the best choice." },
-        { "vendors": [ "Amd" ], "generations": [ "RDNA 4" ], "text": "On your card, FSR 4 is the best choice." },
         {
-          "vendors": [ "Amd" ], "generations": [ "RDNA 2", "RDNA 2 integrated" ],
+          "vendors": [
+            "Nvidia"
+          ],
+          "generations": [
+            "Turing",
+            "Ampere",
+            "Ada Lovelace",
+            "Blackwell"
+          ],
+          "text": "On your card, DLSS is almost always the best choice."
+        },
+        {
+          "vendors": [
+            "Amd"
+          ],
+          "generations": [
+            "RDNA 4"
+          ],
+          "text": "On your card, FSR 4 is the best choice."
+        },
+        {
+          "vendors": [
+            "Amd"
+          ],
+          "generations": [
+            "RDNA 2",
+            "RDNA 2 integrated"
+          ],
           "text": "On your card, the two best-looking choices are FSR 4 with your 4.1.1b file and DLSS 3.7 via HelixSR (experimental). FSR 4.1.1b is AMD's own AI upscaler in a version modified to run on RX 6000 cards; HelixSR runs NVIDIA's DLSS network through an unofficial project. Which looks and runs better depends on the game: try both in the same scene and quality mode, and compare them with Measure performance. They can't be on at the same time."
         },
         {
-          "vendors": [ "Amd" ], "generations": [ "RDNA 1" ],
+          "vendors": [
+            "Amd"
+          ],
+          "generations": [
+            "RDNA 1"
+          ],
           "text": "On your card, DLSS 3.7 via HelixSR (experimental) is the only AI upscaler that can run; nobody has tested it on an RX 5000 yet. Compare it with FSR 3.1 in the same scene using Measure performance."
         },
-        { "vendors": [ "Amd" ], "text": "On your card, XeSS or FSR 4 (INT8) usually look better than FSR 3.1; FSR 3.1 is the fastest." },
-        { "vendors": [ "Intel" ], "text": "On your card, XeSS is the best choice." },
-        { "vendors": [ "Nvidia" ], "text": "Your card can't run DLSS; XeSS usually looks better than FSR 3.1, and FSR 3.1 is the fastest." }
+        {
+          "vendors": [
+            "Amd"
+          ],
+          "text": "On your card, XeSS or FSR 4 (INT8) usually look better than FSR 3.1; FSR 3.1 is the fastest."
+        },
+        {
+          "vendors": [
+            "Intel"
+          ],
+          "text": "On your card, XeSS is the best choice."
+        },
+        {
+          "vendors": [
+            "Nvidia"
+          ],
+          "text": "Your card can't run DLSS; XeSS usually looks better than FSR 3.1, and FSR 3.1 is the fastest."
+        }
       ]
     },
     "frameGen": {
       "title": "Which frame generation should I pick?",
       "rows": [
-        { "id": "off", "text": "No generated frames: the lowest input lag." },
-        { "id": "native", "text": "The frame generation built into the game; turn it on in the game's own menu." },
-        { "id": "nukems", "text": "The game's DLSS frame generation option runs AMD's FSR frame generation instead, so it works without an RTX 40 card." },
-        { "id": "dlssg-fsrfg", "text": "The game's DLSS frame generation is replaced by AMD's FSR frame generation." },
-        { "id": "dlssg-xefg", "text": "The game's DLSS frame generation is replaced by Intel's XeSS frame generation (needs borderless windowed mode)." },
-        { "id": "fsrfg-fsrfg", "text": "The game's own FSR frame generation, run through OptiScaler's newer FSR." },
-        { "id": "fsrfg-xefg", "text": "The game's FSR frame generation is replaced by Intel's XeSS frame generation (needs borderless windowed mode)." },
-        { "id": "optifg-fsrfg", "text": "OptiScaler adds FSR frame generation to any game with an upscaler turned on; the HUD may smear without HUDfix." },
-        { "id": "optifg-xefg", "text": "OptiScaler adds XeSS frame generation to any game with an upscaler turned on (needs borderless windowed mode)." }
+        {
+          "id": "off",
+          "text": "No generated frames: the lowest input lag."
+        },
+        {
+          "id": "native",
+          "text": "The frame generation built into the game; turn it on in the game's own menu."
+        },
+        {
+          "id": "nukems",
+          "text": "The game's DLSS frame generation option runs AMD's FSR frame generation instead, so it works without an RTX 40 card."
+        },
+        {
+          "id": "dlssg-fsrfg",
+          "text": "The game's DLSS frame generation is replaced by AMD's FSR frame generation."
+        },
+        {
+          "id": "dlssg-xefg",
+          "text": "The game's DLSS frame generation is replaced by Intel's XeSS frame generation (needs borderless windowed mode)."
+        },
+        {
+          "id": "fsrfg-fsrfg",
+          "text": "The game's own FSR frame generation, run through OptiScaler's newer FSR."
+        },
+        {
+          "id": "fsrfg-xefg",
+          "text": "The game's FSR frame generation is replaced by Intel's XeSS frame generation (needs borderless windowed mode)."
+        },
+        {
+          "id": "optifg-fsrfg",
+          "text": "OptiScaler adds FSR frame generation to any game with an upscaler turned on; the HUD may smear without HUDfix."
+        },
+        {
+          "id": "optifg-xefg",
+          "text": "OptiScaler adds XeSS frame generation to any game with an upscaler turned on (needs borderless windowed mode)."
+        }
       ],
       "cardNotes": [
-        { "vendors": [ "Nvidia" ], "generations": [ "Ada Lovelace", "Blackwell" ], "text": "Your card has DLSS frame generation: if the game offers it, \"Game's own\" is usually best." }
+        {
+          "vendors": [
+            "Nvidia"
+          ],
+          "generations": [
+            "Ada Lovelace",
+            "Blackwell"
+          ],
+          "text": "Your card has DLSS frame generation: if the game offers it, \"Game's own\" is usually best."
+        }
       ],
       "footer": "Frame generation makes motion smoother but adds input lag. It works best when the game already runs at 60 fps or more."
     },
     "frameCap": {
       "title": "Which frame cap should I pick?",
       "rows": [
-        { "id": "empty", "name": "Empty (No cap)", "text": "No cap from OptiScaler: the game, the driver or V-Sync decide the frame rate." },
-        { "id": "holdable", "name": "A rate the game can hold", "text": "Type a frame rate the game can hold most of the time. Example: if it runs between 55 and 75 fps, a cap of 60 gives smoother motion than a rate that keeps jumping.", "bestFor": "Games that can't stay at your screen's rate" },
-        { "id": "under", "name": "{cap} (just under {hz} Hz)", "text": "For games that run faster than your screen, use {cap}, just under your {hz} Hz display. That keeps a G-Sync or FreeSync display in its variable refresh range, with less input lag than V-Sync alone.", "bestFor": "Games faster than your screen" }
+        {
+          "id": "empty",
+          "name": "Empty (No cap)",
+          "text": "No cap from OptiScaler: the game, the driver or V-Sync decide the frame rate."
+        },
+        {
+          "id": "holdable",
+          "name": "A rate the game can hold",
+          "text": "Type a frame rate the game can hold most of the time. Example: if it runs between 55 and 75 fps, a cap of 60 gives smoother motion than a rate that keeps jumping.",
+          "bestFor": "Games that can't stay at your screen's rate"
+        },
+        {
+          "id": "under",
+          "name": "{cap} (just under {hz} Hz)",
+          "text": "For games that run faster than your screen, use {cap}, just under your {hz} Hz display. That keeps a G-Sync or FreeSync display in its variable refresh range, with less input lag than V-Sync alone.",
+          "bestFor": "Games faster than your screen"
+        }
       ],
       "cardNotes": [
-        { "vendors": [ "Amd", "Intel" ], "text": "OptiScaler's cap runs through Reflex. On your card, OptiScaler loads the fakenvapi.dll that comes with it to stand in for Reflex, so the game still has to support Reflex." },
-        { "vendors": [ "Nvidia" ], "text": "OptiScaler's cap runs through NVIDIA Reflex, so it only works in games that support Reflex. If you also use OptiScaler's frame generation, turn Reflex on in the game, or the cap stays off." }
+        {
+          "vendors": [
+            "Amd",
+            "Intel"
+          ],
+          "text": "OptiScaler's cap runs through Reflex. On your card, OptiScaler loads the fakenvapi.dll that comes with it to stand in for Reflex, so the game still has to support Reflex."
+        },
+        {
+          "vendors": [
+            "Nvidia"
+          ],
+          "text": "OptiScaler's cap runs through NVIDIA Reflex, so it only works in games that support Reflex. If you also use OptiScaler's frame generation, turn Reflex on in the game, or the cap stays off."
+        }
       ],
       "footer": "With frame generation on, the number is the final frame rate you see, generated frames included: OptiScaler halves it for the real frames itself. A number above your screen's rate has little effect. Turn on Show FPS counter first to see what the game runs at. Takes effect after restarting the game."
     }
   },
-
   "testBuilds": [
     {
       "id": "optiscaler-nightly",
@@ -447,7 +880,6 @@
     "archiveSha256": "66e9a818e0c914def7712c8dac06b08e64a64dbcfe77f3162d43ea6de93869ff",
     "fileName": "amd_fidelityfx_upscaler_dx12.dll"
   },
-
   "helixSr": {
     "notes": "Experimental. Upshift downloads only this release, checks the zip and the two setup scripts against these hashes, and runs the author's setup (helixsr-setup.ps1 OUT -Yes, after the user accepts Upshift's notice). The release has no NVIDIA files: the setup builds helixsr_weights.bin and helixsr_kernels.pak on the user's PC from NVIDIA's DLSS 310.7.0 DLL. Never change the version without reading the new release's helixsr-setup.ps1 and setup/helixsr_setup.py again (what they download, from where, what they run) and pinning their new hashes. Read on 2026-10-10 for 1.4.3.",
     "version": "1.4.3",
@@ -464,22 +896,50 @@
       "amd_fidelityfx_dx12.dll": "3fe8d532516b6441bd8893d986c494a19795375ebd2a6dffb1a9742e3db7dcfd"
     },
     "setupDownloads": [
-      { "name": "Python 3.14.8 (embeddable package)", "from": "python.org", "url": "https://www.python.org/ftp/python/3.14.8/python-3.14.8-embed-amd64.zip" },
-      { "name": "numpy 2.5.3", "from": "PyPI (files.pythonhosted.org)", "url": "https://files.pythonhosted.org/packages/a4/73/d2c08231e4fde7e415501fd02c715d96e98599b2d8384445933944152984/numpy-2.5.3-cp314-cp314-win_amd64.whl" },
-      { "name": "Microsoft's DirectX Shader Compiler 1.9.2607", "from": "Microsoft's GitHub", "url": "https://github.com/microsoft/DirectXShaderCompiler/releases/tag/v1.9.2607" },
-      { "name": "NVIDIA's DLSS 310.7.0 file (nvngx_dlss.dll), used once and deleted", "from": "NVIDIA's GitHub", "url": "https://github.com/NVIDIA/DLSS/tree/v310.7.0" }
+      {
+        "name": "Python 3.14.8 (embeddable package)",
+        "from": "python.org",
+        "url": "https://www.python.org/ftp/python/3.14.8/python-3.14.8-embed-amd64.zip"
+      },
+      {
+        "name": "numpy 2.5.3",
+        "from": "PyPI (files.pythonhosted.org)",
+        "url": "https://files.pythonhosted.org/packages/a4/73/d2c08231e4fde7e415501fd02c715d96e98599b2d8384445933944152984/numpy-2.5.3-cp314-cp314-win_amd64.whl"
+      },
+      {
+        "name": "Microsoft's DirectX Shader Compiler 1.9.2607",
+        "from": "Microsoft's GitHub",
+        "url": "https://github.com/microsoft/DirectXShaderCompiler/releases/tag/v1.9.2607"
+      },
+      {
+        "name": "NVIDIA's DLSS 310.7.0 file (nvngx_dlss.dll), used once and deleted",
+        "from": "NVIDIA's GitHub",
+        "url": "https://github.com/NVIDIA/DLSS/tree/v310.7.0"
+      }
     ],
     "dlssLicenseUrl": "https://github.com/NVIDIA/DLSS/blob/v310.7.0/LICENSE.txt",
     "setupMinutes": 5,
     "filesMb": 10,
     "toolsMb": 100,
-    "generations": [ "RDNA 1", "RDNA 2", "RDNA 2 integrated" ],
-    "untestedGenerations": [ "RDNA 1" ]
+    "generations": [
+      "RDNA 1",
+      "RDNA 2",
+      "RDNA 2 integrated"
+    ],
+    "untestedGenerations": [
+      "RDNA 1"
+    ]
   },
   "reEngine": {
     "notes": "Capcom RE Engine games need REFramework before OptiScaler works (OptiScaler wiki, 'Capcom RE engine games': 'Capcom RE games in general require REFramework for Optiscaler to work'). Upshift recognises them by engineFiles next to the exe, not by name, and never downloads or installs REFramework. requiresReFramework (firm warning) and noWarning hold the OptiScaler wiki's titles; checked 2026-10-10: the RE 2/3/4/7/8 and Devil May Cry 5 pages need REFramework's pd-upscaler branch, the others say 'Requires REFramework'; Monster Hunter Rise's page says REFramework isn't required. Any other RE Engine game gets the softer warning. A store name may leave out the title's number ('Resident Evil Requiem'); that still matches. Capcom's REX engine (RE Engine's successor) has no game yet: re-check engineFiles when the first REX game ships.",
-    "engineFiles": [ "re_chunk_000.pak" ],
-    "reFrameworkFiles": [ "dinput8.dll", "ReShade64.dll", "reframework" ],
+    "engineFiles": [
+      "re_chunk_000.pak"
+    ],
+    "reFrameworkFiles": [
+      "dinput8.dll",
+      "ReShade64.dll",
+      "reframework"
+    ],
     "requiresReFramework": [
       "Resident Evil 9 Requiem",
       "Resident Evil 8 Village",
@@ -494,7 +954,9 @@
       "Onimusha: Way of the Sword",
       "PRAGMATA"
     ],
-    "noWarning": [ "Monster Hunter Rise" ]
+    "noWarning": [
+      "Monster Hunter Rise"
+    ]
   },
   "addons": [
     {
@@ -520,18 +982,291 @@
     }
   ],
   "officialDlss5": {
-    "titles": [ "NBA 2K27", "Hogwarts Legacy", "War Thunder", "Where Winds Meet" ],
+    "titles": [
+      "NBA 2K27",
+      "Hogwarts Legacy",
+      "War Thunder",
+      "Where Winds Meet"
+    ],
     "notes": "Games that ship NVIDIA's own DLSS 5 (the user's list, 2026-11-11). On NVIDIA cards Upshift says to turn it on in the game's menu and doesn't offer the DLSS 5 build of OptiScaler; a game already switched keeps its switch-back. Matched by title like the wiki's titles. Add titles as more games ship it."
   },
   "gameNotes": [
     {
-      "titles": [ "Silent Hill 2" ],
-      "exeNames": [ "SHProto-Win64-Shipping.exe" ],
-      "vendors": [ "amd" ],
+      "titles": [
+        "Silent Hill 2"
+      ],
+      "exeNames": [
+        "SHProto-Win64-Shipping.exe"
+      ],
+      "vendors": [
+        "amd"
+      ],
       "before": "Set the game's upscaler to XeSS first. With FSR 3.1 selected, the game crashes once OptiScaler is installed.",
       "after": "Pick DLSS in the game's menu. OptiScaler then runs FSR 4. Don't use the game's FSR 3.1 option.",
       "inGamePick": "DLSS",
       "notes": "Silent Hill 2 (2024, GOG) on an RX 9070 XT, Adrenalin 26.10.1, OptiScaler 0.9.4, tested 2026-10-25: with the game's own FSR 3.1 selected it crashed every time (with OptiScaler inside its dxgi.dll with spoofing on; without OptiScaler a GPU hang, 887A0006). DLSS, XeSS and TSR worked. If the game is still on FSR 3.1 when OptiScaler goes in, it crashes before the menu. Working: XeSS, install OptiScaler, then DLSS in the game (OptiScaler outputs FSR 4). Spoofing defaults are left alone."
     }
-  ]
+  ],
+  "optiScalerPresets": [
+    {
+      "vendor": "nvidia",
+      "generations": [
+        "Blackwell",
+        "Ada Lovelace",
+        "Ampere",
+        "Turing"
+      ],
+      "presets": [
+        {
+          "name": "Best quality",
+          "note": "77% render resolution: DLSS at its sharpest.",
+          "values": [
+            {
+              "section": "UpscaleRatio",
+              "key": "UpscaleRatioOverrideEnabled",
+              "value": "true"
+            },
+            {
+              "section": "UpscaleRatio",
+              "key": "UpscaleRatioOverrideValue",
+              "value": "1.3"
+            },
+            {
+              "section": "Sharpness",
+              "key": "OverrideSharpness",
+              "value": "true"
+            },
+            {
+              "section": "Sharpness",
+              "key": "Sharpness",
+              "value": "0.3"
+            }
+          ]
+        },
+        {
+          "name": "Balanced",
+          "note": "59% render resolution: DLSS holds up well here.",
+          "values": [
+            {
+              "section": "UpscaleRatio",
+              "key": "UpscaleRatioOverrideEnabled",
+              "value": "true"
+            },
+            {
+              "section": "UpscaleRatio",
+              "key": "UpscaleRatioOverrideValue",
+              "value": "1.7"
+            },
+            {
+              "section": "Sharpness",
+              "key": "OverrideSharpness",
+              "value": "true"
+            },
+            {
+              "section": "Sharpness",
+              "key": "Sharpness",
+              "value": "0.4"
+            }
+          ]
+        },
+        {
+          "name": "Most FPS",
+          "note": "50% render resolution: still clean with DLSS 4 models.",
+          "values": [
+            {
+              "section": "UpscaleRatio",
+              "key": "UpscaleRatioOverrideEnabled",
+              "value": "true"
+            },
+            {
+              "section": "UpscaleRatio",
+              "key": "UpscaleRatioOverrideValue",
+              "value": "2.0"
+            },
+            {
+              "section": "Sharpness",
+              "key": "OverrideSharpness",
+              "value": "true"
+            },
+            {
+              "section": "Sharpness",
+              "key": "Sharpness",
+              "value": "0.5"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "vendor": "amd",
+      "generations": [
+        "RDNA 4",
+        "RDNA 3"
+      ],
+      "presets": [
+        {
+          "name": "Best quality",
+          "note": "77% render resolution.",
+          "values": [
+            {
+              "section": "UpscaleRatio",
+              "key": "UpscaleRatioOverrideEnabled",
+              "value": "true"
+            },
+            {
+              "section": "UpscaleRatio",
+              "key": "UpscaleRatioOverrideValue",
+              "value": "1.3"
+            },
+            {
+              "section": "Sharpness",
+              "key": "OverrideSharpness",
+              "value": "true"
+            },
+            {
+              "section": "Sharpness",
+              "key": "Sharpness",
+              "value": "0.3"
+            }
+          ]
+        },
+        {
+          "name": "Balanced",
+          "note": "67% render resolution: FSR 4's sweet spot.",
+          "values": [
+            {
+              "section": "UpscaleRatio",
+              "key": "UpscaleRatioOverrideEnabled",
+              "value": "true"
+            },
+            {
+              "section": "UpscaleRatio",
+              "key": "UpscaleRatioOverrideValue",
+              "value": "1.5"
+            },
+            {
+              "section": "Sharpness",
+              "key": "OverrideSharpness",
+              "value": "true"
+            },
+            {
+              "section": "Sharpness",
+              "key": "Sharpness",
+              "value": "0.4"
+            }
+          ]
+        },
+        {
+          "name": "Most FPS",
+          "note": "50% render resolution.",
+          "values": [
+            {
+              "section": "UpscaleRatio",
+              "key": "UpscaleRatioOverrideEnabled",
+              "value": "true"
+            },
+            {
+              "section": "UpscaleRatio",
+              "key": "UpscaleRatioOverrideValue",
+              "value": "2.0"
+            },
+            {
+              "section": "Sharpness",
+              "key": "OverrideSharpness",
+              "value": "true"
+            },
+            {
+              "section": "Sharpness",
+              "key": "Sharpness",
+              "value": "0.5"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "vendor": "any",
+      "presets": [
+        {
+          "name": "Best quality",
+          "note": "77% render resolution.",
+          "values": [
+            {
+              "section": "UpscaleRatio",
+              "key": "UpscaleRatioOverrideEnabled",
+              "value": "true"
+            },
+            {
+              "section": "UpscaleRatio",
+              "key": "UpscaleRatioOverrideValue",
+              "value": "1.3"
+            },
+            {
+              "section": "Sharpness",
+              "key": "OverrideSharpness",
+              "value": "true"
+            },
+            {
+              "section": "Sharpness",
+              "key": "Sharpness",
+              "value": "0.3"
+            }
+          ]
+        },
+        {
+          "name": "Balanced",
+          "note": "67% render resolution.",
+          "values": [
+            {
+              "section": "UpscaleRatio",
+              "key": "UpscaleRatioOverrideEnabled",
+              "value": "true"
+            },
+            {
+              "section": "UpscaleRatio",
+              "key": "UpscaleRatioOverrideValue",
+              "value": "1.5"
+            },
+            {
+              "section": "Sharpness",
+              "key": "OverrideSharpness",
+              "value": "true"
+            },
+            {
+              "section": "Sharpness",
+              "key": "Sharpness",
+              "value": "0.4"
+            }
+          ]
+        },
+        {
+          "name": "Most FPS",
+          "note": "59% render resolution: FSR 3 and XeSS lose detail below this.",
+          "values": [
+            {
+              "section": "UpscaleRatio",
+              "key": "UpscaleRatioOverrideEnabled",
+              "value": "true"
+            },
+            {
+              "section": "UpscaleRatio",
+              "key": "UpscaleRatioOverrideValue",
+              "value": "1.7"
+            },
+            {
+              "section": "Sharpness",
+              "key": "OverrideSharpness",
+              "value": "true"
+            },
+            {
+              "section": "Sharpness",
+              "key": "Sharpness",
+              "value": "0.5"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "engineUnlocks": []
 }

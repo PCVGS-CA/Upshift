@@ -14,7 +14,7 @@ namespace Upshift.App.Views;
 /// "OptiScaler options" for a game with OptiScaler installed by this app. Every change is written to the game's
 /// OptiScaler.ini (and recorded in .upshift\manifest.json) straight away, so Uninstall still restores the folder exactly.
 /// </summary>
-public sealed class OptiScalerOptionsView : UserControl
+public sealed partial class OptiScalerOptionsView : UserControl
 {
     public static readonly DependencyProperty CardProperty = DependencyProperty.Register(
         nameof(Card), typeof(GameCardViewModel), typeof(OptiScalerOptionsView),
@@ -70,6 +70,10 @@ public sealed class OptiScalerOptionsView : UserControl
 
         _building = true;
         var ini = IniFile.Load(iniPath);
+        // OptiScaler's own documentation of each key: the installed release's shipped ini (the game's copy may have been re-saved).
+        var shipped = Services.GameUpdates.ComponentFor(manifest.ComponentId) is { } component && manifest.Version is { } ver
+                      && AppServices.Components.TryGetCached(component, ver) is { } cachedRelease ? Path.Combine(cachedRelease.Folder, "OptiScaler.ini") : null;
+        var comments = IniComments.Read(shipped is not null && File.Exists(shipped) ? shipped : iniPath);
         // The pretend card from Settings > Developer options when one is set, so its options can be previewed.
         var gpu = AppServices.EffectiveGpu;
         var catalog = AppServices.Catalog;
@@ -104,6 +108,8 @@ public sealed class OptiScalerOptionsView : UserControl
 
         // ---- OptiScaler version: Stable or Test build, per game (only while test builds are allowed, or the game is on one) ----
         if (Services.TestBuilds.Allowed || Services.TestBuilds.OnTestBuild(manifest)) body.Children.Add(VersionSection(card, manifest));
+        if (InGameChangeNotice(iniPath, manifest) is { } changedInGame) body.Children.Add(changedInGame);
+        if (PresetSection(card, ini, gpu) is { } presets) body.Children.Add(presets);
 
         // ---- Upscaler ----
         var upscalers = OptiScalerOptions.Upscalers(gpu, card.Info.Api, catalog.Fsr4, int8Shown && fsr4On, helixDir);
@@ -112,9 +118,21 @@ public sealed class OptiScalerOptionsView : UserControl
         var currentUpscaler = CurrentUpscaler(ini, upscalers);
         upscalerBox.SelectedItem = upscalerBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i =>
             (string)i.Tag == currentUpscaler) ?? upscalerBox.Items[0];
+        // Upscalers from the Store that are in this game (DittoSR…), chosen by their OptiScaler.ini values.
+        var upscalerProviders = Providers(card, "upscaler");
+        foreach (var (entry, select) in upscalerProviders)
+        {
+            upscalerBox.Items.Add(Item("store:" + entry.Id, select.Label));
+            if (IsChosen(select, ini)) upscalerBox.SelectedItem = upscalerBox.Items[^1];
+        }
         upscalerBox.SelectionChanged += async (_, _) =>
         {
             if (_building || upscalerBox.SelectedItem is not ComboBoxItem { Tag: string id }) return;
+            if (id.StartsWith("store:"))
+            {
+                await Save(card, Values(upscalerProviders.First(p => "store:" + p.Entry.Id == id).Select.Ini));
+                return;
+            }
             var settings = upscalers.First(u => u.Id == id).Settings.ToList();
             if (id == HelixSr.ChoiceId)
             {
@@ -148,6 +166,7 @@ public sealed class OptiScalerOptionsView : UserControl
 
         // ---- FSR 4 model (this game only, while FSR 4 is its upscaler) ----
         if (currentUpscaler == "fsr4" || Fsr4Models.IsUpscaler(ini, card.Info.Api)) body.Children.Add(Fsr4ModelSection(card, ini, gpu));
+        if (ProviderOptions(card, ini, "upscaler") is { } upscalerModel) body.Children.Add(upscalerModel);
 
         // ---- Frame generation ----
         var modes = OptiScalerOptions.FrameGenModes(gpu, card.Info, card.Suggestions?.HiddenFrameGen ?? new HashSet<string>());
@@ -167,10 +186,22 @@ public sealed class OptiScalerOptionsView : UserControl
             if (!supported && anrInGame is null) anrHint = Services.TestBuilds.NeedsNewerText("ANR (beta)");
             if (anrInGame is not null) fgBox.SelectedItem = fgBox.Items.OfType<ComboBoxItem>().First(i => (string)i.Tag == Anr.ChoiceId);
         }
+        // Frame generation from the Store that's in this game (ANR keeps its own item above, which can also add it).
+        var fgProviders = Providers(card, "framegen").Where(p => p.Entry.Id != Anr.ComponentId).ToList();
+        foreach (var (entry, select) in fgProviders)
+        {
+            fgBox.Items.Add(Item("store:" + entry.Id, select.Label));
+            if (IsChosen(select, ini)) fgBox.SelectedItem = fgBox.Items[^1];
+        }
         fgBox.SelectionChanged += async (_, _) =>
         {
             if (_building || fgBox.SelectedItem is not ComboBoxItem { Tag: string id } || Library is null) return;
             if (AppServices.PretendGpu is not null) return;
+            if (id.StartsWith("store:"))
+            {
+                await Save(card, Values(fgProviders.First(p => "store:" + p.Entry.Id == id).Select.Ini));
+                return;
+            }
             if (id == Anr.ChoiceId)
             {
                 if (anrInGame is not null) return;
@@ -191,8 +222,16 @@ public sealed class OptiScalerOptionsView : UserControl
             card.Suggestions?.HiddenFrameGen.Count > 0 ? Subtle("Some modes are hidden because the OptiScaler wiki says they don't work for this game.") : null));
         if (anrInGame is not null) body.Children.Add(AnrSection(card, anrInGame));
 
+        if (ProviderOptions(card, ini, "framegen") is { } fgModel) body.Children.Add(fgModel);
+
         // ---- Frame cap (OptiScaler's Reflex-based limiter) ----
         body.Children.Add(FrameCapSection(card, ini, gpu));
+
+        // ---- Render resolution and sharpening (only what this OptiScaler.ini has) ----
+        foreach (var control in SettingControls(card, ini, comments, gpu, "main")) body.Children.Add(control);
+        body.Children.Add(ApplyNote(card));
+        if (ProblemsExpander(card, ini, comments, gpu) is { } problems) body.Children.Add(problems);
+        body.Children.Add(AdvancedExpander(card, ini, comments, gpu, iniPath));
 
         // ---- Everything else goes under the page's "More options" ----
         var more = new StackPanel { Spacing = 14 };

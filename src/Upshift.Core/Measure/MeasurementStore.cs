@@ -14,6 +14,23 @@ public sealed class MeasuredSettings
     public string OptiScaler { get; set; } = "";
     /// <summary>OptiScaler's frame generation was set to something other than off or the game's own.</summary>
     public bool OptiScalerFrameGenOn { get; set; }
+    /// <summary>The Upscaling tab's other values in words ("Preset" → "Balanced", "Render resolution" → "67% (Quality)"). Empty for older runs.</summary>
+    public Dictionary<string, string> Values { get; set; } = new();
+
+    /// <summary>The settings that differ between two runs, as (setting, before, after), for "Compare with Measure".</summary>
+    public static List<(string Setting, string Before, string After)> Differences(MeasuredSettings before, MeasuredSettings after)
+    {
+        var list = new List<(string, string, string)>();
+        void Add(string name, string a, string b) { if (!string.Equals(a, b, StringComparison.Ordinal)) list.Add((name, a.Length == 0 ? "–" : a, b.Length == 0 ? "–" : b)); }
+        Add("OptiScaler", before.OptiScaler, after.OptiScaler);
+        Add("Upscaler", before.Upscaler, after.Upscaler);
+        Add("FSR 4", before.Fsr4, after.Fsr4);
+        Add("Frame generation", before.FrameGeneration, after.FrameGeneration);
+        Add("Frame cap", before.FrameCap, after.FrameCap);
+        // Older runs have no values: only settings both runs recorded are compared.
+        foreach (var key in after.Values.Keys.Intersect(before.Values.Keys)) Add(key, before.Values[key], after.Values[key]);
+        return list;
+    }
 }
 
 /// <summary>One measurement of a game.</summary>

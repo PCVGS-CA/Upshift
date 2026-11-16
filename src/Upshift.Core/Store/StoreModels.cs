@@ -39,6 +39,14 @@ public sealed class StoreEntry
     public List<string>? Needs { get; set; }
     /// <summary>"Did it work?": its log and the texts that say so.</summary>
     public VerifySpec? Verify { get; set; }
+    /// <summary>What it adds to a game's choices: "upscaler", "framegen" or both. Each needs its <see cref="Select"/> entry.</summary>
+    public List<string>? Provides { get; set; }
+    /// <summary>How each provided kind is chosen in OptiScaler.ini (and its model/preset options), by kind.</summary>
+    public Dictionary<string, StoreSelect>? Select { get; set; }
+    /// <summary>Where "Best option for this game" uses it: "driver-override", "driver-scaling" or "whole-screen".</summary>
+    public string? Role { get; set; }
+    /// <summary>The games it's for (game-specific mods): shown only on those games' pages and under "For your games".</summary>
+    public List<StoreGameRef>? Games { get; set; }
     /// <summary>What a game itself must have: "dlss-fg" (DLSS frame generation in its files). Older copies ignore this field.</summary>
     public List<string>? GameNeeds { get; set; }
     /// <summary>Link-only entries: "driver" puts it under Driver features (a setting in the graphics driver's own app); otherwise Other projects.</summary>
@@ -175,21 +183,21 @@ public static class StoreTypes
     public static readonly string[] Builtins = { "optiscaler", "testbuilds", "upscaler-files", "dlss5", "helixsr", "amd-fsr4" };
     public const string DriverSection = "driver";
 
-    public const string Managed = "Managed by Upshift", Apps = "Apps", Drivers = "Driver features", NotYet = "Not installable yet";
+    public const string ForGames = "For your games", Managed = "Managed by Upshift", Apps = "Apps", Drivers = "Driver features", NotYet = "Not installable yet";
 
     /// <summary>
     /// The store page's sections: Managed by Upshift (builtin, recipes, user-supplied files, author setups), Apps, Driver features,
     /// and "Not installable yet" (link-only: no downloadable release), collapsed at the bottom. A link-only entry marked
     /// "section": "driver" (store.json for 1.7/1.8) counts as a driver feature without its Open button.
     /// </summary>
-    public static string SectionOf(StoreEntry e) => e.Type switch
+    public static string SectionOf(StoreEntry e) => e.Games is { Count: > 0 } ? ForGames : e.Type switch
     {
         App => Apps,
         DriverFeature => Drivers,
         LinkOnly => e.Section == DriverSection ? Drivers : NotYet,
         _ => Managed
     };
-    public static readonly string[] Sections = { Managed, Apps, Drivers, NotYet };
+    public static readonly string[] Sections = { ForGames, Managed, Apps, Drivers, NotYet };
     public static readonly string[] Apis = { "DX12", "Vulkan", "DX11" };
 
     public static string Label(string type) => type switch
@@ -203,4 +211,46 @@ public static class StoreTypes
         Builtin => "Built into Upshift",
         _ => type
     };
+}
+
+/// <summary>How an entry's upscaler or frame generation is chosen: OptiScaler.ini values, plus optional model/preset options.</summary>
+public sealed class StoreSelect
+{
+    /// <summary>Its name in the game's dropdown ("ANR (beta)").</summary>
+    public string Label { get; set; } = "";
+    public List<Catalog.CatalogIniValue> Ini { get; set; } = new();
+    public List<StoreSelectOption> Options { get; set; } = new();
+}
+
+public sealed class StoreSelectOption
+{
+    public string Label { get; set; } = "";
+    public List<Catalog.CatalogIniValue> Ini { get; set; } = new();
+}
+
+/// <summary>A game a game-specific mod is for: any of its store ids or its exe name.</summary>
+public sealed class StoreGameRef
+{
+    public string? Title { get; set; }
+    public string? Steam { get; set; }
+    public string? Gog { get; set; }
+    public string? Epic { get; set; }
+    public string? Exe { get; set; }
+}
+
+public static class StoreGames
+{
+    /// <summary>Whether a game-specific entry is for this game: its Steam/GOG/Epic id, or its exe name.</summary>
+    public static bool Matches(StoreEntry e, Models.GameInfo game)
+    {
+        if (e.Games is not { Count: > 0 } games) return false;
+        var exe = game.ExePath is { } p ? Path.GetFileName(p) : null;
+        return games.Any(g =>
+            (g.Steam is not null && game.Source == Models.GameSourceKind.Steam && g.Steam == game.SourceId)
+            || (g.Gog is not null && game.Source == Models.GameSourceKind.Gog && g.Gog == game.SourceId)
+            || (g.Epic is not null && game.Source == Models.GameSourceKind.Epic && string.Equals(g.Epic, game.SourceId, StringComparison.OrdinalIgnoreCase))
+            || (g.Exe is not null && exe is not null && g.Exe.Equals(exe, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    public static readonly string[] ProvideKinds = { "upscaler", "framegen" };
 }

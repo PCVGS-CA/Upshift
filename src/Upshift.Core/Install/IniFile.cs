@@ -94,6 +94,13 @@ public sealed class IniFile
         _lines.Insert(insertAt, $"{key}={value}");
     }
 
+    /// <summary>Removes a key line (no-op when it isn't there).</summary>
+    public void Remove(string section, string key)
+    {
+        var index = FindKey(section, key);
+        if (index >= 0) _lines.RemoveAt(index);
+    }
+
     public void Save(string path)
     {
         var text = string.Join(_newline, _lines) + (_trailingNewline ? _newline : "");

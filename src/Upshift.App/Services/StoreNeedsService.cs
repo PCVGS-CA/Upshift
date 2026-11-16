@@ -107,6 +107,7 @@ public static class StoreNeedsService
             case "game":
             {
                 var g = StoreNeeds.GameNeed(need.Value)!;
+                if (g.NoOptiScaler) return new Check(g.Text + " (checked per game)", true, null, null, false, PerGame: true);
                 return new Check(g.Step is { } gameStep && g.Api is null && !g.DlssFg ? $"In the game: {gameStep}" : g.Text + (g.DlssFg ? " (checked per game)" : ""), true, null, null, false, PerGame: true);
             }
             case "os":

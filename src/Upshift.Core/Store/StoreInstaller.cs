@@ -245,7 +245,9 @@ public static partial class OptiScalerInstaller
                         var to = places.Resolve(step.To!);
                         if (File.Exists(from)) PutFile(from, to, target, dataDir, entry, installed, undo, log);
                         else if (Directory.Exists(from))
-                            foreach (var file in Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories))
+                            // The component store's own marker (.upshift-complete.json) never goes into a game.
+                            foreach (var file in Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories)
+                                         .Where(f => !Path.GetFileName(f).StartsWith(".upshift-") && !Path.GetFileName(f).StartsWith(".pcvgs-")))
                                 PutFile(file, Path.Combine(to, Path.GetRelativePath(from, file)), target, dataDir, entry, installed, undo, log);
                         else throw new IOException($"{inside} isn't in the download.");
                         break;

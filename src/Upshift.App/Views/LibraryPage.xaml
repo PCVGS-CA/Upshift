@@ -417,7 +417,8 @@
                 </Grid.ColumnDefinitions>
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <SelectorBar x:Name="TabBar" SelectionChanged="TabBar_SelectionChanged" AutomationProperties.Name="Game page tabs">
-                        <SelectorBarItem Text="Upscaling" Tag="upscaling" IsSelected="True" />
+                        <SelectorBarItem Text="Overview" Tag="overview" IsSelected="True" />
+                        <SelectorBarItem Text="Upscaling" Tag="upscaling" />
                         <SelectorBarItem Text="Performance" Tag="performance" />
                     </SelectorBar>
                     <!-- Files and History: what Upshift changed, for when something needs checking -->
@@ -439,8 +440,15 @@
             </Grid>
 
             <Grid Grid.Row="3">
+                <!-- ======== Overview: the best way to upscale this game, and the alternatives ======== -->
+                <ScrollViewer x:Name="OverviewTab" AutomationProperties.Name="Overview page">
+                    <StackPanel Padding="24,16,24,24" Spacing="12" MaxWidth="820" HorizontalAlignment="Left">
+                        <views:BestOptionView x:Name="BestPanel" Card="{x:Bind ViewModel.Selected, Mode=OneWay}" />
+                    </StackPanel>
+                </ScrollViewer>
+
                 <!-- ======== Upscaling: warnings, three choices, everything else under "More options" ======== -->
-                <ScrollViewer x:Name="UpscalingTab" AutomationProperties.Name="Upscaling page">
+                <ScrollViewer x:Name="UpscalingTab" AutomationProperties.Name="Upscaling page" Visibility="Collapsed">
                     <StackPanel Padding="24,16,24,24" Spacing="12" MaxWidth="820" HorizontalAlignment="Left">
                         <!-- Warnings first -->
                         <InfoBar IsOpen="{x:Bind ViewModel.Selected.HasAntiCheat, Mode=OneWay}" IsClosable="False" Visibility="{x:Bind ViewModel.Selected.HasAntiCheat, Mode=OneWay}"

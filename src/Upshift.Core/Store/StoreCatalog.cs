@@ -158,6 +158,22 @@ public sealed class StoreCatalog
         p.AddRange(StoreNeeds.Problems(e));
         p.AddRange(StoreVerify.Problems(e));
         if (e.Verify is not null && !e.Installable) p.Add("only entries that go into games have a verify");
+        foreach (var kind in e.Provides ?? new())
+        {
+            if (!StoreGames.ProvideKinds.Contains(kind)) p.Add($"unknown provides \"{kind}\" (upscaler or framegen)");
+            else if (e.Select is null || !e.Select.TryGetValue(kind, out var sel) || string.IsNullOrWhiteSpace(sel.Label) || sel.Ini.Count == 0)
+                p.Add($"provides {kind} needs a select.{kind} with a label and its OptiScaler.ini values");
+        }
+        if (e.Role is not (null or "driver-override" or "driver-scaling" or "whole-screen")) p.Add($"unknown role \"{e.Role}\"");
+        if (e.Provides is { Count: > 0 } && !e.Installable) p.Add("only entries that go into games provide choices");
+        foreach (var sel in (e.Select ?? new()).Values)
+            foreach (var v in sel.Ini.Concat(sel.Options.SelectMany(o => o.Ini)))
+                if (!IniName(v.Section) || !IniName(v.Key) || v.Value is null || v.Value.Contains('\n') || v.Value.Contains('{'))
+                    p.Add("a select value needs a section, a key and a one-line value");
+        foreach (var g in e.Games ?? new())
+            if (g.Steam is null && g.Gog is null && g.Epic is null && g.Exe is null) p.Add("a game needs a Steam, GOG or Epic id, or an exe name");
+            else if (g.Exe is { } exeName && (exeName.IndexOfAny(new[] { '\\', '/' }) >= 0 || !exeName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)))
+                p.Add("a game's exe is a plain file name ending in .exe");
         if (e.Type != StoreTypes.App && e.App is not null) p.Add("only app entries have an app");
         if (e.Type != StoreTypes.DriverFeature && e.Driver is not null) p.Add("only driver-feature entries name a driver");
         if (e.Section is not null && (e.Section != StoreTypes.DriverSection || e.Type != StoreTypes.LinkOnly)) p.Add("only link-only entries have a section, and it can only be \"driver\"");

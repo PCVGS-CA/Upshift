@@ -15,6 +15,10 @@ A Store you can install from, tidier Settings, and Updates for what's on your PC
 - Store entries say what they need (other add-ons, official runtimes, a driver version, an SDK, your own file, the game's own settings, Windows version, card) and show each with a tick or a cross and its own button. "Get everything" does the automatic steps after one confirmation; Undo takes them back (shared runtimes stay).
 - The only things Upshift installs for all of Windows are official runtimes from a fixed list (Microsoft Visual C++ Redistributable, .NET Desktop Runtime), downloaded from Microsoft and checked first. SDKs and drivers are never installed: Upshift links to them and checks again.
 - "Did it work?": after the game runs, a game's page says the add-on is running, or what went wrong in plain words, with Report a problem.
+- A game's page opens on Overview: "Best option for this game" picks the best way to upscale it on your card (its own DLSS/FSR/XeSS with updates and the driver's override, OptiScaler, a mod made for the game, an engine unlock, or a whole-screen upscaler), with the alternatives below. OptiScaler isn't suggested where it has nothing to take over; Install asks first there.
+- The Upscaling tab is OptiScaler's control panel: Best quality / Balanced / Most FPS presets for your card, render resolution, sharpening, "If the game has problems" (spoofing, which upscalers OptiScaler takes over) and an OptiScaler.ini editor with Undo. Only settings your OptiScaler version has are shown, and changes made in OptiScaler's in-game menu are shown and kept.
+- Store add-ons can add their own upscaler or frame generation to a game's choices, and mods made for particular games (Luma for Prey, Dishonored 2 and Deus Ex: Mankind Divided) show under "For your games".
+- Measure comparisons list the settings that changed between two runs next to the frame-rate difference.
 - Settings in categories (General, OptiScaler, Measure, Store & add-ons, Your files, Advanced) with a search box; one line of help per setting. New: page at start-up, open the logs folder, reset settings.
 
 ### Changes

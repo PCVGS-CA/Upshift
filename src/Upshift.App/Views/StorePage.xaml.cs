@@ -59,8 +59,11 @@ public sealed partial class StorePage : Page
         var status = (StatusBox?.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
         var type = (TypeBox?.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
         var search = SearchBox?.Text?.Trim() ?? "";
+        // Game-specific mods show only when one of your games is theirs ("For your games").
+        var games = AppServices.Library.Current;
         return store.Entries.Where(e =>
-            (FitsSwitch?.IsOn != true || StoreService.WorksOnThisPc(e))
+            (e.Games is not { Count: > 0 } || games.Any(g => StoreGames.Matches(e, g)))
+            && (FitsSwitch?.IsOn != true || StoreService.WorksOnThisPc(e))
             && (status.Length == 0 || e.Status == status)
             && (type.Length == 0 || e.Type == type)
             && (search.Length == 0 || $"{e.Name} {e.Author} {e.Description} {e.Notes}".Contains(search, StringComparison.CurrentCultureIgnoreCase)));
@@ -427,7 +430,8 @@ public sealed partial class StorePage : Page
         var status = Line(_status);
         NeedsPanel(e, status);
 
-        var states = AppServices.Library.Current.Select(g => StoreSetup.ForGame(e, g)).ToList();
+        var states = AppServices.Library.Current.Where(g => e.Games is not { Count: > 0 } || StoreGames.Matches(e, g))
+            .Select(g => StoreSetup.ForGame(e, g)).ToList();
         var shown = states.Where(s => s.Kind != StoreSetup.GameKind.Blocked)
             .OrderBy(s => s.Kind switch { StoreSetup.GameKind.Added => 0, StoreSetup.GameKind.Ready => 1, _ => 2 })
             .ThenBy(s => s.Game.Name, StringComparer.CurrentCultureIgnoreCase).ToList();

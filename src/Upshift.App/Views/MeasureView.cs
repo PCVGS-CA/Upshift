@@ -444,7 +444,9 @@ public sealed class MeasureView : UserControl
             OptiScalerFrameGenOn = frameGen is not null && frameGen.Id is not ("off" or "native"),
             FrameCap = cap is { } c ? $"{Math.Round(c)} fps" : "No cap",
             Fsr4 = OptiScalerOptions.Fsr4Label(fsr4.Source, fsr4.Version)?.Replace("FSR 4: ", "") ?? "Off",
-            OptiScaler = $"{GameUpdates.ComponentFor(manifest.ComponentId).Name} {manifest.Version}"
+            OptiScaler = $"{GameUpdates.ComponentFor(manifest.ComponentId).Name} {manifest.Version}",
+            // The Upscaling tab's other values (preset, render resolution, sharpening), so a comparison shows what changed.
+            Values = OptiScalerSettings.Describe(ini, IniComments.Read(iniPath), AppServices.Gpu, OptiScalerSettings.PresetsFor(catalog, AppServices.Gpu))
         };
     }
 
@@ -535,6 +537,19 @@ public sealed class MeasureView : UserControl
         }
 
         var panel = new StackPanel { Spacing = 8 };
+        // "Compare with Measure": the settings that changed between the two runs, next to the frame rate difference.
+        if (previous is not null)
+        {
+            var changed = MeasuredSettings.Differences(previous.Settings, latest.Settings);
+            var fps = Diff(latest.AverageFps, previous.AverageFps);
+            panel.Children.Add(new TextBlock
+            {
+                TextWrapping = TextWrapping.Wrap, FontSize = 13,
+                Text = changed.Count == 0
+                    ? $"Average {fps} with the same settings (the difference is the scene or the run)."
+                    : $"Average {fps} after changing: " + string.Join("; ", changed.Select(c => $"{c.Setting} {c.Before} → {c.After}")) + "."
+            });
+        }
         if (latest.FrameGenOn)
             panel.Children.Add(Subtle("The latest run had frame generation on: its frame rate includes generated frames, which look smoother but don't make the game respond faster."));
         if (previous is not null && latest.FrameGenOn != previous.FrameGenOn)

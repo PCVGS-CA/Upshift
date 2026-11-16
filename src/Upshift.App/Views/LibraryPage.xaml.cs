@@ -24,6 +24,9 @@ public sealed partial class LibraryPage : Page
         SuggestionsPanel.ShowDialog = ShowDialogAsync;
         OptionsPanel.Library = ViewModel;
         OptionsPanel.ShowDialog = ShowDialogAsync;
+        BestPanel.ShowTab = tag => ShowTab(tag);
+        BestPanel.Install = insisted => InstallAsync(insisted);
+        BestPanel.ShowDialog = ShowDialogAsync;
         OptionsPanel.UpdateDlss = UpdateDlssAsync;
         Dlss5Panel.Library = ViewModel;
         Dlss5Panel.ShowDialog = ShowDialogAsync;
@@ -237,7 +240,7 @@ public sealed partial class LibraryPage : Page
         GamesGrid.SelectedItem = game;
         LibraryView.Visibility = Visibility.Collapsed;
         GameView.Visibility = Visibility.Visible;
-        ShowTab("upscaling");
+        ShowTab("overview");
         LoadHeaderArt(game);
         BackButton.Focus(FocusState.Programmatic);
     }
@@ -292,7 +295,7 @@ public sealed partial class LibraryPage : Page
     /// </summary>
     private void ShowTab(string tag, bool fromBar = false)
     {
-        var tabs = new[] { ("upscaling", UpscalingTab), ("files", FilesTab), ("performance", PerformanceTab), ("history", HistoryTab) };
+        var tabs = new[] { ("overview", OverviewTab), ("upscaling", UpscalingTab), ("files", FilesTab), ("performance", PerformanceTab), ("history", HistoryTab) };
         foreach (var (name, view) in tabs) view.Visibility = name == tag ? Visibility.Visible : Visibility.Collapsed;
         if (!fromBar) TabBar.SelectedItem = TabBar.Items.FirstOrDefault(i => (string)i.Tag == tag);
         AdvancedButton.Content = tag switch { "files" => "Advanced: Files", "history" => "Advanced: History", _ => "Advanced" };
@@ -428,9 +431,25 @@ public sealed partial class LibraryPage : Page
         if (ViewModel.Selected is { } card) await ViewModel.UseAutomaticExeAsync(card);
     }
 
-    private async void Install_Click(object sender, RoutedEventArgs e)
+    private async void Install_Click(object sender, RoutedEventArgs e) => await InstallAsync(insisted: false);
+
+    /// <summary>
+    /// Install OptiScaler. Where it has nothing to hook (no DLSS, FSR 2+ or XeSS in the game), it's not suggested: the user is
+    /// asked first, unless they already chose "Install OptiScaler anyway…" on the Overview.
+    /// </summary>
+    private async Task InstallAsync(bool insisted)
     {
         if (_dialogOpen || ViewModel.Selected is not { CanInstall: true } card || card.Info.TargetDir is not { } target) return;
+        if (!insisted && BestOptionView.DecideFor(card) is { OptiScalerCanHook: false, WhyNotOptiScaler: { } whyNot })
+        {
+            var ask = new ContentDialog
+            {
+                XamlRoot = XamlRoot, Title = "OptiScaler isn't suggested for this game",
+                Content = new TextBlock { Text = $"Upshift doesn't suggest OptiScaler here: {whyNot}. It may do nothing in this game. The Overview lists what fits instead.", TextWrapping = TextWrapping.Wrap },
+                PrimaryButtonText = "Install anyway", CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Close
+            };
+            if (await ShowDialogAsync(ask) != ContentDialogResult.Primary) return;
+        }
 
         // The catalog's advice for this game on this card, from testing (e.g. which upscaler the game must be on first).
         if (GameNotes.For(card.Info, AppServices.EffectiveGpu?.Vendor, AppServices.Catalog.GameNotes)?.Before is { } before)

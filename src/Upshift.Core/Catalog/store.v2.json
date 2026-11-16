@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "updated": "2026-11-18T18:00Z",
-  "notes": "The Upscaler Store for Upshift 1.8+ (store.json stays frozen for 1.7.0). Fetched from main like catalog.v2.json, used when newer than the built-in copy. Every entry is checked when loaded (StoreCatalog.Problems); one that breaks a rule is left out. Types: recipe, author-setup (Experimental only), user-supplied, app, driver-feature, link-only (no usable release yet), builtin. Recipe steps: download, extract (\"only\" limits what's unpacked), copy, rename, ini-set, user-file, requires, message. Paths: {GameFolder}, {OptiScalerFolder}, {UpshiftData}\\<entry id>. \"needs\": store:<id>, runtime:<id> (vcredist-x64, dotnet-desktop-<n>, reshade-addon only), driver:<vendor>>=<version>, sdk:<id>, user-file:<name>, game:<dlss-fg|dx12|dx11|vulkan|step:text>, os:<build>, gpu:<vendor>[/<generation>]; \"@gpu:…\" limits a need to some cards. \"verify\": {logs, success, errors[{text, says}]}. Bump \"updated\" with every change.",
+  "updated": "2026-11-19T18:00Z",
+  "notes": "The Upscaler Store for Upshift 1.8+ (store.json stays frozen for 1.7.0). Fetched from main like catalog.v2.json, used when newer than the built-in copy. Every entry is checked when loaded (StoreCatalog.Problems); one that breaks a rule is left out. Types: recipe, author-setup (Experimental only), user-supplied, app, driver-feature, link-only (no usable release yet), builtin. Recipe steps: download, extract (\"only\" limits what's unpacked), copy, rename, ini-set, user-file, requires, message. Paths: {GameFolder}, {OptiScalerFolder}, {UpshiftData}\\<entry id>. \"needs\": store:<id>, runtime:<id> (vcredist-x64, dotnet-desktop-<n>, reshade-addon only), driver:<vendor>>=<version>, sdk:<id>, user-file:<name>, game:<dlss-fg|dx12|dx11|vulkan|step:text>, os:<build>, gpu:<vendor>[/<generation>]; \"@gpu:…\" limits a need to some cards. \"verify\": {logs, success, errors[{text, says}]}. \"role\": driver-override / driver-scaling / whole-screen (used by \"Best option for this game\"). \"provides\": [\"upscaler\"|\"framegen\"] with \"select\": {kind: {label, ini[], options[{label, ini[]}]}}. \"games\": [{title, steam, gog, epic, exe}] makes it game-specific. Bump \"updated\" with every change.",
   "entries": [
     {
       "id": "optiscaler",
@@ -124,7 +124,8 @@
       "status": "Beta",
       "type": "builtin",
       "builtin": "amd-fsr4",
-      "notes": "Always on RX 9000; on RX 7000 and RX 6000 with Adrenalin 26.10.1 or newer (testing). Only for games that ship their own FSR 3.1 files. Needs \"AMD FSR Upscaling\" on in Adrenalin > Gaming > Graphics."
+      "notes": "Always on RX 9000; on RX 7000 and RX 6000 with Adrenalin 26.10.1 or newer (testing). Only for games that ship their own FSR 3.1 files. Needs \"AMD FSR Upscaling\" on in Adrenalin > Gaming > Graphics.",
+      "role": "driver-override"
     },
     {
       "id": "anr",
@@ -212,6 +213,26 @@
             "says": "the game's swap chain isn't one ANR can generate frames for."
           }
         ]
+      },
+      "provides": [
+        "framegen"
+      ],
+      "select": {
+        "framegen": {
+          "label": "ANR (beta)",
+          "ini": [
+            {
+              "section": "FrameGen",
+              "key": "FGInput",
+              "value": "nvngxfg"
+            },
+            {
+              "section": "FrameGen",
+              "key": "FGNvngxReplacement",
+              "value": "Apex Neural Rendering FG"
+            }
+          ]
+        }
       }
     },
     {
@@ -387,7 +408,7 @@
       ],
       "status": "Experimental",
       "type": "recipe",
-      "notes": "Added the way its README describes for OptiScaler v10 (custom FidelityFX provider): its amd_fidelityfx_dx12.dll in OptiScaler's custom\\DittoSR\\ffx folder, so the game's own files aren't touched. Needs an OptiScaler test build. Its loader, install scripts and harness are never used. dittosr.ini (sharpness, frame weight) is kept when it updates.",
+      "notes": "Added the way its README describes for OptiScaler v10 (custom FidelityFX provider): its amd_fidelityfx_dx12.dll in OptiScaler's custom\\DittoSR\\ffx folder, so the game's own files aren't touched. Needs an OptiScaler test build. Its loader, install scripts and harness are never used. dittosr.ini (sharpness, frame weight) is kept when it updates. Once added, pick DittoSR as the upscaler on the game's Upscaling tab (OptiScaler's test builds take a custom upscaler by its folder name).",
       "recipe": [
         {
           "type": "requires",
@@ -427,13 +448,12 @@
         },
         {
           "type": "message",
-          "text": "In the game, open OptiScaler's menu (Insert) and pick DittoSR as the upscaler."
+          "text": "Pick DittoSR as the upscaler on the game's Upscaling tab."
         }
       ],
       "needs": [
         "store:optiscaler-test-builds",
-        "game:dx12",
-        "game:step:Open OptiScaler's menu (Insert) and pick DittoSR as the upscaler."
+        "game:dx12"
       ],
       "verify": {
         "logs": [
@@ -443,6 +463,21 @@
           "DittoSR ran"
         ],
         "errors": []
+      },
+      "provides": [
+        "upscaler"
+      ],
+      "select": {
+        "upscaler": {
+          "label": "DittoSR",
+          "ini": [
+            {
+              "section": "Upscalers",
+              "key": "Dx12Upscaler",
+              "value": "DittoSR"
+            }
+          ]
+        }
       }
     },
     {
@@ -599,7 +634,8 @@
       },
       "needs": [
         "os:18362"
-      ]
+      ],
+      "role": "whole-screen"
     },
     {
       "id": "opennr-installer",
@@ -646,7 +682,8 @@
       "notes": "A paid app on Steam.",
       "app": {
         "steamAppId": 993090
-      }
+      },
+      "role": "whole-screen"
     },
     {
       "id": "nvidia-app-dlss-override",
@@ -673,7 +710,8 @@
       "driver": {
         "vendor": "nvidia",
         "howTo": "In the NVIDIA app: Graphics, pick the game, then DLSS Override – Model Presets (Latest, or a preset) and DLSS Override – Frame Generation (Preset C where offered)."
-      }
+      },
+      "role": "driver-override"
     },
     {
       "id": "amd-adrenalin-fsr-upscaling",
@@ -699,7 +737,8 @@
       "driver": {
         "vendor": "amd",
         "howTo": "In AMD Software: Adrenalin Edition: Gaming, Graphics, then turn on AMD FSR Upscaling. Then pick FSR in the game's own menu."
-      }
+      },
+      "role": "driver-override"
     },
     {
       "id": "intel-xess3-fg-override",
@@ -726,7 +765,8 @@
       "driver": {
         "vendor": "intel",
         "howTo": "In Intel Graphics Software: Graphics, pick the game (or Global), then the XeSS frame generation override. Needs a game with XeSS frame generation."
-      }
+      },
+      "role": "driver-override"
     },
     {
       "id": "dlssg-to-fsr3",
@@ -810,6 +850,261 @@
       "status": "Experimental",
       "type": "link-only",
       "notes": "Proof of concept with very low frame rates; Vulkan and DX8–11 only. Its release is a setup program with its own Python and DXVK, and needs NVIDIA's files you supply."
+    },
+    {
+      "id": "amd-rsr",
+      "name": "AMD Radeon Super Resolution",
+      "author": "AMD",
+      "repo": "https://www.amd.com/en/support/download/drivers.html",
+      "license": "Part of AMD's driver",
+      "description": "The driver upscales any fullscreen game you run below your screen's resolution.",
+      "gpus": [
+        {
+          "vendor": "amd",
+          "generations": [
+            "RDNA 4",
+            "RDNA 3",
+            "RDNA 2",
+            "RDNA 1"
+          ]
+        }
+      ],
+      "apis": [],
+      "status": "Stable",
+      "type": "driver-feature",
+      "role": "driver-scaling",
+      "notes": "Works without changing game files; the game must run fullscreen at a lower resolution.",
+      "driver": {
+        "vendor": "amd",
+        "howTo": "In AMD Software: Adrenalin Edition: Gaming, Graphics, turn on Radeon Super Resolution. Then set the game to fullscreen at a lower resolution."
+      }
+    },
+    {
+      "id": "nvidia-nis",
+      "name": "NVIDIA Image Scaling",
+      "author": "NVIDIA",
+      "repo": "https://www.nvidia.com/en-us/software/nvidia-app/",
+      "license": "Part of NVIDIA's driver software",
+      "description": "The driver upscales and sharpens any game you run below your screen's resolution.",
+      "gpus": [
+        {
+          "vendor": "nvidia",
+          "generations": []
+        }
+      ],
+      "apis": [],
+      "status": "Stable",
+      "type": "driver-feature",
+      "role": "driver-scaling",
+      "notes": "Works without changing game files.",
+      "driver": {
+        "vendor": "nvidia",
+        "howTo": "In the NVIDIA app: Graphics, Global settings, turn on Image Scaling and pick a render resolution. Then pick that resolution in the game."
+      }
+    },
+    {
+      "id": "luma-prey",
+      "name": "Luma for Prey",
+      "author": "Filoppi and contributors (Luma)",
+      "repo": "https://github.com/Filoppi/Luma-Framework",
+      "license": "The project's own licence (not a standard one; see the repo)",
+      "description": "Luma's mod for Prey: HDR and modern rendering, with DLSS upscaling added to the game.",
+      "gpus": [],
+      "apis": [
+        "DX11"
+      ],
+      "status": "Experimental",
+      "type": "recipe",
+      "games": [
+        {
+          "title": "Prey",
+          "steam": "480490",
+          "exe": "Prey.exe"
+        }
+      ],
+      "notes": "From Luma's own GitHub release (its ReShade add-on build and the mod). Luma's package also holds NVIDIA's nvngx_dlss.dll: Upshift never unpacks it; for DLSS on an RTX card, choose your own copy (for example the one the game ships, or Upshift's DLSS download). Loads as dxgi.dll, so not together with OptiScaler. Press Home in the game for the ReShade and Luma menus.",
+      "needs": [
+        "game:dx11",
+        "game:no-optiscaler",
+        "user-file:nvngx_dlss.dll@gpu:nvidia",
+        "game:step:Press Home in the game for the ReShade and Luma menus."
+      ],
+      "recipe": [
+        {
+          "type": "requires",
+          "values": [
+            "Upshift 1.8"
+          ]
+        },
+        {
+          "type": "download",
+          "id": "luma",
+          "asset": "^Luma-Prey\\.zip$",
+          "tag": "latest"
+        },
+        {
+          "type": "extract",
+          "from": "luma",
+          "only": [
+            "dxgi.dll",
+            "Luma-Prey.addon",
+            "Luma/"
+          ]
+        },
+        {
+          "type": "copy",
+          "from": "luma:",
+          "to": "{GameFolder}"
+        },
+        {
+          "type": "user-file",
+          "fileName": "nvngx_dlss.dll",
+          "to": "{GameFolder}",
+          "optional": true,
+          "signer": "nvidia",
+          "link": "https://github.com/Filoppi/Luma-Framework/releases"
+        },
+        {
+          "type": "message",
+          "text": "Press Home in the game for the ReShade and Luma menus."
+        }
+      ]
+    },
+    {
+      "id": "luma-dishonored-2",
+      "name": "Luma for Dishonored 2",
+      "author": "Filoppi and contributors (Luma)",
+      "repo": "https://github.com/Filoppi/Luma-Framework",
+      "license": "The project's own licence (not a standard one; see the repo)",
+      "description": "Luma's mod for Dishonored 2: HDR and modern rendering, with DLSS upscaling added to the game.",
+      "gpus": [],
+      "apis": [
+        "DX11"
+      ],
+      "status": "Experimental",
+      "type": "recipe",
+      "games": [
+        {
+          "title": "Dishonored 2",
+          "steam": "403640",
+          "exe": "Dishonored2.exe"
+        }
+      ],
+      "notes": "From Luma's own GitHub release (its ReShade add-on build and the mod). Luma's package also holds NVIDIA's nvngx_dlss.dll: Upshift never unpacks it; for DLSS on an RTX card, choose your own copy (for example the one the game ships, or Upshift's DLSS download). Loads as dxgi.dll, so not together with OptiScaler. Press Home in the game for the ReShade and Luma menus.",
+      "needs": [
+        "game:dx11",
+        "game:no-optiscaler",
+        "user-file:nvngx_dlss.dll@gpu:nvidia",
+        "game:step:Press Home in the game for the ReShade and Luma menus."
+      ],
+      "recipe": [
+        {
+          "type": "requires",
+          "values": [
+            "Upshift 1.8"
+          ]
+        },
+        {
+          "type": "download",
+          "id": "luma",
+          "asset": "^Luma-Dishonored_2\\.zip$",
+          "tag": "latest"
+        },
+        {
+          "type": "extract",
+          "from": "luma",
+          "only": [
+            "dxgi.dll",
+            "Luma-Dishonored 2.addon",
+            "Luma/"
+          ]
+        },
+        {
+          "type": "copy",
+          "from": "luma:",
+          "to": "{GameFolder}"
+        },
+        {
+          "type": "user-file",
+          "fileName": "nvngx_dlss.dll",
+          "to": "{GameFolder}",
+          "optional": true,
+          "signer": "nvidia",
+          "link": "https://github.com/Filoppi/Luma-Framework/releases"
+        },
+        {
+          "type": "message",
+          "text": "Press Home in the game for the ReShade and Luma menus."
+        }
+      ]
+    },
+    {
+      "id": "luma-deus-ex-md",
+      "name": "Luma for Deus Ex Mankind Divided",
+      "author": "Filoppi and contributors (Luma)",
+      "repo": "https://github.com/Filoppi/Luma-Framework",
+      "license": "The project's own licence (not a standard one; see the repo)",
+      "description": "Luma's mod for Deus Ex Mankind Divided: HDR and modern rendering, with DLSS upscaling added to the game.",
+      "gpus": [],
+      "apis": [
+        "DX11"
+      ],
+      "status": "Experimental",
+      "type": "recipe",
+      "games": [
+        {
+          "title": "Deus Ex Mankind Divided",
+          "steam": "337000",
+          "exe": "DXMD.exe"
+        }
+      ],
+      "notes": "From Luma's own GitHub release (its ReShade add-on build and the mod). Luma's package also holds NVIDIA's nvngx_dlss.dll: Upshift never unpacks it; for DLSS on an RTX card, choose your own copy (for example the one the game ships, or Upshift's DLSS download). Loads as dxgi.dll, so not together with OptiScaler. Press Home in the game for the ReShade and Luma menus.",
+      "needs": [
+        "game:dx11",
+        "game:no-optiscaler",
+        "user-file:nvngx_dlss.dll@gpu:nvidia",
+        "game:step:Press Home in the game for the ReShade and Luma menus."
+      ],
+      "recipe": [
+        {
+          "type": "requires",
+          "values": [
+            "Upshift 1.8"
+          ]
+        },
+        {
+          "type": "download",
+          "id": "luma",
+          "asset": "^Luma-Deus_Ex_Mankind_Divided\\.zip$",
+          "tag": "latest"
+        },
+        {
+          "type": "extract",
+          "from": "luma",
+          "only": [
+            "dxgi.dll",
+            "Luma-Deus Ex Mankind Divided.addon",
+            "Luma/"
+          ]
+        },
+        {
+          "type": "copy",
+          "from": "luma:",
+          "to": "{GameFolder}"
+        },
+        {
+          "type": "user-file",
+          "fileName": "nvngx_dlss.dll",
+          "to": "{GameFolder}",
+          "optional": true,
+          "signer": "nvidia",
+          "link": "https://github.com/Filoppi/Luma-Framework/releases"
+        },
+        {
+          "type": "message",
+          "text": "Press Home in the game for the ReShade and Luma menus."
+        }
+      ]
     }
   ]
 }

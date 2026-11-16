@@ -73,7 +73,7 @@ public static class StoreNeeds
                         yield return $"need \"{raw}\": the recipe has no user-file step for it";
                     break;
                 case "game":
-                    if (GameNeed(need.Value) is null) yield return $"need \"{raw}\": write game:dlss-fg, dx12, dx11, vulkan, dx12|vulkan or step:<text>";
+                    if (GameNeed(need.Value) is null) yield return $"need \"{raw}\": write game:dlss-fg, no-optiscaler, dx12, dx11, vulkan, dx12|vulkan or step:<text>";
                     break;
                 case "os":
                     if (!int.TryParse(need.Value, out var build) || build < 10240) yield return $"need \"{raw}\": a Windows build number (19041 = Windows 10 2004)";
@@ -110,12 +110,13 @@ public static class StoreNeeds
     // ---------------- game requirements ----------------
 
     /// <summary>What a game: need means: a check on the game (dlss-fg, APIs) or a step for the user (step:text).</summary>
-    public sealed record GameRequirement(string? Api, bool DlssFg, string? Step, string Text);
+    public sealed record GameRequirement(string? Api, bool DlssFg, string? Step, string Text, bool NoOptiScaler = false);
 
     public static GameRequirement? GameNeed(string value)
     {
         if (value.StartsWith("step:")) return value.Length > 5 ? new GameRequirement(null, false, value[5..], value[5..]) : null;
         if (value == "dlss-fg") return new GameRequirement(null, true, "Turn on DLSS frame generation in the game's menu.", "Game has DLSS frame generation");
+        if (value == "no-optiscaler") return new GameRequirement(null, false, null, "No OptiScaler in the game (both load as dxgi.dll)", NoOptiScaler: true);
         if (Regex.IsMatch(value, "^(dx12|dx11|vulkan)(\\|(dx12|dx11|vulkan))*$"))
             return new GameRequirement(value, false, null, string.Join(" or ", value.Split('|').Select(a => a switch { "dx12" => "DirectX 12", "dx11" => "DirectX 11", _ => "Vulkan" })) + " game");
         return null;

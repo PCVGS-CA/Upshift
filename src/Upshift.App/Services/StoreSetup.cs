@@ -38,6 +38,7 @@ public static class StoreSetup
         if (StoreService.InGame(g, e.Id) is { } installed)
             return new GameState(g, $"Added · {installed.Version}".TrimEnd(' ', '·'), GameKind.Added, new());
         GameState Blocked(string why) => new(g, why, GameKind.Blocked, new());
+        if (e.Games is { Count: > 0 } && !StoreGames.Matches(e, g)) return Blocked("Made for other games");
         if (g.HasAntiCheat) return Blocked("Anti-cheat: blocked");
         if (g.TargetDir is null) return Blocked("The game's folder isn't known");
         if (e.Type == StoreTypes.AuthorSetup && AuthorSetup.Blocked(AppServices.DataDir).TryGetValue(e.Id, out var unsafeWhy)) return Blocked($"Can't be managed safely on this PC: {unsafeWhy}");
@@ -49,6 +50,8 @@ public static class StoreSetup
             var req = StoreNeeds.GameNeed(need.Value)!;
             if (req.DlssFg && !HasDlssFrameGeneration(g)) return Blocked("Game has no DLSS frame generation");
             if (req.Api is { } api && !StoreNeeds.ApiMet(api, g.Api)) return Blocked($"Not a {req.Text}");
+            if (req.NoOptiScaler && (g.HasOptiScaler || (g.TargetDir is { } t && OptiScalerInstaller.ReadManifest(t) is { Removed: false })))
+                return Blocked("Has OptiScaler: both load as dxgi.dll, so remove OptiScaler first");
         }
         // Something only the user can do on this PC (driver, SDK, your own file, Windows, the card) comes first.
         if (StoreNeedsService.Blocker(e) is { } pcBlocker) return Blocked($"First: {pcBlocker.Text}");

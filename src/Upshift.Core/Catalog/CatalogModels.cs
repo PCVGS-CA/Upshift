@@ -57,6 +57,12 @@ public sealed class UpscalerCatalog
 
     /// <summary>Per-game advice by card vendor (e.g. which upscaler to set in the game before installing OptiScaler).</summary>
     public List<GameNote> GameNotes { get; set; } = new();
+
+    /// <summary>"Best quality / Balanced / Most FPS" for the Upscaling tab, per card vendor and generation.</summary>
+    public List<OptiScalerPresetSet> OptiScalerPresets { get; set; } = new();
+
+    /// <summary>Upscaling built into a game but hidden, turned on by a few lines in the game's own config file.</summary>
+    public List<EngineUnlock> EngineUnlocks { get; set; } = new();
 }
 
 /// <summary>Games with official DLSS 5, by title (matched like the wiki's titles: case, punctuation and "™" don't matter).</summary>
@@ -465,4 +471,49 @@ public sealed class UserFileRelease
     /// <summary>The file inside the archive that the user picks.</summary>
     public string FileName { get; set; } = "";
     public string? Notes { get; set; }
+}
+
+/// <summary>Presets for one card vendor ("nvidia", "amd", "intel", or "any"), optionally only some generations.</summary>
+public sealed class OptiScalerPresetSet
+{
+    public string Vendor { get; set; } = "any";
+    public List<string> Generations { get; set; } = new();
+    public List<OptiScalerPreset> Presets { get; set; } = new();
+}
+
+public sealed class OptiScalerPreset
+{
+    /// <summary>"Best quality", "Balanced" or "Most FPS".</summary>
+    public string Name { get; set; } = "";
+    public string? Note { get; set; }
+    public List<CatalogIniValue> Values { get; set; } = new();
+}
+
+public sealed class CatalogIniValue
+{
+    public string Section { get; set; } = "";
+    public string Key { get; set; } = "";
+    public string Value { get; set; } = "";
+}
+
+/// <summary>
+/// An engine unlock: specific lines in one game's own config file (e.g. Unreal's Engine.ini in %LOCALAPPDATA%\&lt;Game&gt;\Saved\
+/// Config\Windows) that turn on upscaling built into the game but hidden. The only change Upshift makes outside a game folder:
+/// only these lines, with a backup and an exact Undo.
+/// </summary>
+public sealed class EngineUnlock
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    /// <summary>What it turns on, in one line.</summary>
+    public string What { get; set; } = "";
+    public List<string> Titles { get; set; } = new();
+    public List<string> SteamIds { get; set; } = new();
+    public List<string> ExeNames { get; set; } = new();
+    /// <summary>The config file: %LOCALAPPDATA%, %APPDATA% or %USERPROFILE%\Documents, then the game's own folder.</summary>
+    public string File { get; set; } = "";
+    public List<CatalogIniValue> Lines { get; set; } = new();
+    public string? Notes { get; set; }
+    /// <summary>Where the information comes from (a page anyone can check).</summary>
+    public string? Source { get; set; }
 }

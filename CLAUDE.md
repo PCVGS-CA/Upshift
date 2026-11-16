@@ -1319,6 +1319,50 @@ errors and no warnings.
     differences, AMD-NR checklist (driver 26.11.1 ✓, HIP need skipped on RDNA 4). **Not tested: actually running a runtime
     installer** (no entry needs one, and it would change this PC's Windows), dotnet download, sdk/driver links, a real game log.
 
+- **1.8.0-test.4 (2026-11-16), not released: best option per game, OptiScaler control panel, provides, game mods, engine
+  unlocks.** Package in `releases\1.8.0-test.4`.
+  - **Overview tab** (default again; `LibraryPage` `OverviewTab`, `Views/BestOptionView.cs`): `Core/Advice/BestOption.Decide`
+    (a) the game's own upscaler when the card runs it natively (DLSS on RTX; FSR 3.1 when `AmdFsr4Upgrade.For` offers the
+    upgrade; XeSS on Intel) + that family's file update + Store entries with `role: driver-override`; (b) OptiScaler when
+    `Hookable` (DLSS 2+, FSR 2+ (not 1), XeSS; DX11/12/Vulkan, 64-bit, no anti-cheat, wiki not "not working"); (c) Store
+    entries whose `games` match; (d) catalog `engineUnlocks`; (e) `role: whole-screen` (Magpie, Lossless) and
+    `driver-scaling` (new `amd-rsr`, `nvidia-nis`). Other families' file updates are a separate alternative. Rows exclude
+    OptiScaler's own added files. Not hookable → "Install OptiScaler anyway…" link; `LibraryPage.InstallAsync(insisted)` asks
+    "OptiScaler isn't suggested" first.
+  - **Control panel** (`Views/OptiScalerControlPanel.cs`, partial `OptiScalerOptionsView`; `Core/Install/OptiScalerSettings.cs`):
+    settings shown only when the game's OptiScaler.ini has their keys: render resolution ([UpscaleRatio] override, 100/77/67/
+    59/50/33%), sharpening ([Sharpness] OverrideSharpness/Sharpness; levels + this version's own default from its comment,
+    0.3 in 0.9.4), sharpening type ([Sharpness] Shader, test builds only), XeSS model ([XeSS] NetworkModel, Advanced, with the
+    ini's own "doesn't seem to do anything"), problems: [Spoofing] Dxgi/Vulkan, [Inputs] Enable*Inputs. `IniComments` reads
+    the installed release's shipped ini (cached component), else the game's. Presets: catalog.v2.json `optiScalerPresets`
+    (nvidia RTX, amd RDNA 4/3, any; ratio + sharpening), "Custom" otherwise. Raw editor (`OptiScalerSettings.Diff`: changed
+    values and removed keys → "auto", new keys refused) through Configure; undo steps in `data\ini-edits\<game>.json`.
+    In-game change notice when OptiScaler.ini's hash ≠ the manifest's. "Changes take effect the next time the game starts."
+  - **Measure:** `MeasuredSettings.Values` (`OptiScalerSettings.Describe`: preset, render resolution, sharpening…) and
+    `Differences`; the comparison says "Average +N (…) after changing: …".
+  - **Store fields:** `role`, `provides` ["upscaler"|"framegen"] + `select` {kind: {label, ini[], options[{label, ini[]}]}}
+    (dropdown items once the entry is in the game; ANR keeps its own FG item), `games` [{title, steam, gog, epic, exe}]
+    (`StoreGames.Matches`; section "For your games", only when a library game matches; "Made for other games" elsewhere).
+    New game need `game:no-optiscaler`. ANR provides framegen; DittoSR provides upscaler (`Dx12Upscaler=DittoSR`, the
+    nightly's custom-upscaler folder name).
+  - **Luma** (Filoppi/Luma-Framework, licence non-standard): recipes for Prey (Steam 480490, Prey.exe), Dishonored 2 (403640,
+    Dishonored2.exe), Deus Ex: Mankind Divided (337000, DXMD.exe): the release zip's ReShade `dxgi.dll`, the Luma add-on and
+    `Luma\`; its bundled `nvngx_dlss.dll` is never unpacked (named exception) and is an optional user file (NVIDIA). DX11,
+    not with OptiScaler (both dxgi.dll). RenoDX: HDR add-ons only, no upscaling mods, so no entries.
+  - **Engine unlocks** (`Core/Advice/EngineUnlocks.cs`, catalog `engineUnlocks`, **empty**: no verified unlock yet): the
+    exception to "game folder only" (user's decision, 2026-11-16): one game's config file under %LOCALAPPDATA%, %APPDATA%,
+    Documents or Saved Games, only the listed lines, whole-file backup in `data\engine-unlocks\backups`, exact Undo (byte for
+    byte when unchanged, else key by key; a file Upshift made is removed), "Did it work?" (dropped by the game / still set).
+  - Bug fixed: a recipe's "copy everything" step (`from: "id:"`, e.g. AMD-NR's runtime) also copied the component store's
+    `.upshift-complete.json` into the game.
+  - Tested: harness 331/331 (section 12: decisions for RTX/RDNA 4/anti-cheat/no-hook/mod/unlock/FSR-only cases, unlock rules +
+    apply/check/undo exact on a stand-in Engine.ini, settings offered per version (0.9.4 vs nightly), defaults from comments,
+    "false" ≠ Default, presets per card and Custom, raw diff + undo through Configure, Measure differences, uninstall clean).
+    App on throwaway data: Cyberpunk 2077's Overview (view only: own FSR + AMD switches; OptiScaler, file updates, Magpie,
+    Lossless, RSR as alternatives), Plain Lab (no upscalers): not suggested → Install asks → installed → Upscaling tab →
+    Balanced preset written (1.5, 0.4) and read back. Not tested: the raw editor dialog and Undo in the app, a provider in
+    the dropdowns with a real add-on, Luma installs (37 MB each, and no such game here), a real engine unlock, a real game.
+
 ## Next
 
 1. **DLSS 5 follow-ups:**
