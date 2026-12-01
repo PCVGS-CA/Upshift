@@ -1385,6 +1385,11 @@ errors and no warnings.
     `ui3\games\NR Lab` / `Hub Lab` via `manual-folders.json`; scripts `ui3\ui.ps1`, `ui3\card.ps1`): Radeon section, real Get of both
     (hashes equal GitHub's), notices, Install greyed, Measure available. Neither program was run (setup → Open untested).
 
+- **1.8.0 released (2026-12-01)** at the user's "release it officially", from test.5's code plus the changelog date (tag v1.8.0,
+  main = d795fb3, fast-forwarded from d0d7309; `feature/1.4` pushed too). Workflow #11 passed; Latest, 7 assets. Setup SHA-256
+  29d8a56b…d770, portable 6d5be6c8…916a. main now has store.v2.json (1.8+) and the 1.8 catalog.v2.json (optiScalerPresets,
+  engineUnlocks: older copies ignore them). `gh` isn't installed here; the release was checked in the browser pane.
+
 ## Next
 
 1. **DLSS 5 follow-ups:**
