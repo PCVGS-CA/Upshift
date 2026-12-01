@@ -2,7 +2,7 @@
 
 All notable changes to Upshift. Each release's section becomes its GitHub release notes, so the heading must be `## [x.y.z]` with the same version as `Directory.Build.props` (a date after it is fine).
 
-## [1.8.0]
+## [1.8.0] - 2026-12-01
 
 A Store you can install from, tidier Settings, and Updates for what's on your PC.
 
