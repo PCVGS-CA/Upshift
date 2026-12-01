@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-11-19T18:00Z",
+  "updated": "2026-12-01T18:00Z",
   "notes": "The Upscaler Store for Upshift 1.8+ (store.json stays frozen for 1.7.0). Fetched from main like catalog.v2.json, used when newer than the built-in copy. Every entry is checked when loaded (StoreCatalog.Problems); one that breaks a rule is left out. Types: recipe, author-setup (Experimental only), user-supplied, app, driver-feature, link-only (no usable release yet), builtin. Recipe steps: download, extract (\"only\" limits what's unpacked), copy, rename, ini-set, user-file, requires, message. Paths: {GameFolder}, {OptiScalerFolder}, {UpshiftData}\\<entry id>. \"needs\": store:<id>, runtime:<id> (vcredist-x64, dotnet-desktop-<n>, reshade-addon only), driver:<vendor>>=<version>, sdk:<id>, user-file:<name>, game:<dlss-fg|dx12|dx11|vulkan|step:text>, os:<build>, gpu:<vendor>[/<generation>]; \"@gpu:…\" limits a need to some cards. \"verify\": {logs, success, errors[{text, says}]}. \"role\": driver-override / driver-scaling / whole-screen (used by \"Best option for this game\"). \"provides\": [\"upscaler\"|\"framegen\"] with \"select\": {kind: {label, ini[], options[{label, ini[]}]}}. \"games\": [{title, steam, gog, epic, exe}] makes it game-specific. Bump \"updated\" with every change.",
   "entries": [
     {
@@ -636,6 +636,103 @@
         "os:18362"
       ],
       "role": "whole-screen"
+    },
+    {
+      "id": "amdnr-launcher",
+      "name": "AMDNR Launcher",
+      "author": "3zwr1",
+      "repo": "https://github.com/3zwr1/AMD-NR---OptiScaler",
+      "license": "Launcher: source-available, all rights reserved; AMDNR mod: GPL-3.0",
+      "description": "Radeon RX 6000–9000: one-click DLSS 5 neural rendering and DLSS features in DX12 games.",
+      "gpus": [
+        {
+          "vendor": "amd",
+          "generations": [
+            "RDNA 4",
+            "RDNA 3",
+            "RDNA 2"
+          ]
+        }
+      ],
+      "apis": [
+        "DX12"
+      ],
+      "status": "Beta",
+      "type": "app",
+      "notes": "Separate app with its own game installs. Don't use it and Upshift's OptiScaler on the same game. It finds your games, installs AMDNR (OptiScaler with AMD neural rendering) into them, and updates itself. You supply your own NVIDIA files where it asks.",
+      "app": {
+        "asset": "^AMDNR-Launcher-[\\d.]+\\.exe$",
+        "tag": "latest",
+        "run": "AMDNR-Launcher.exe"
+      },
+      "needs": [
+        "gpu:amd/RDNA 4|RDNA 3|RDNA 2",
+        "sdk:amd-hip-7.2@gpu:amd/RDNA 2"
+      ],
+      "recommend": "amd",
+      "detect": {
+        "files": [
+          "AMDNR_backup/",
+          "LmxxfNrRuntime.dll",
+          "LmxxfNrRuntime.pak",
+          "amd_bridge.log",
+          "amdnr_crash.log"
+        ],
+        "notWith": [
+          "amd-nr"
+        ]
+      }
+    },
+    {
+      "id": "neuralhub",
+      "name": "NeuralHub",
+      "author": "danielblnc (Daniel Blanco)",
+      "repo": "https://github.com/danielblnc/DLSS-NR-on-AMD",
+      "license": "Personal non-commercial use",
+      "description": "Radeon RX 6000–9000: one-click DLSS 5 neural rendering and DLSS features in DX12 games.",
+      "gpus": [
+        {
+          "vendor": "amd",
+          "generations": [
+            "RDNA 4",
+            "RDNA 3",
+            "RDNA 2"
+          ]
+        }
+      ],
+      "apis": [
+        "DX12"
+      ],
+      "status": "Beta",
+      "type": "app",
+      "notes": "Separate app with its own game installs. Don't use it and Upshift's OptiScaler on the same game. The loader for danielblnc's DLSS-NR on AMD mod; it installs itself with its own setup. You import your own nvngx_dlssnr.dll (310.8 or later) into it.",
+      "app": {
+        "asset": "^NeuralHub_v[\\d.]+_setup\\.exe$",
+        "tag": "latest",
+        "run": "NeuralHub-setup.exe",
+        "installs": {
+          "displayName": "NeuralHub",
+          "program": "NeuralHub.exe"
+        }
+      },
+      "needs": [
+        "gpu:amd/RDNA 4|RDNA 3|RDNA 2",
+        "os:22000",
+        "driver:amd>=26.1.1",
+        "sdk:amd-hip-7.2@gpu:amd/RDNA 2"
+      ],
+      "recommend": "amd",
+      "detect": {
+        "files": [
+          "dlssnr_on_amd.ini",
+          "dlssnr_on_amd.log",
+          "dlssnr_on_amd_weights.bin"
+        ],
+        "notWith": [
+          "amdnr-launcher",
+          "amd-nr"
+        ]
+      }
     },
     {
       "id": "opennr-installer",

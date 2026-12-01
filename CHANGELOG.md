@@ -19,6 +19,7 @@ A Store you can install from, tidier Settings, and Updates for what's on your PC
 - The Upscaling tab is OptiScaler's control panel: Best quality / Balanced / Most FPS presets for your card, render resolution, sharpening, "If the game has problems" (spoofing, which upscalers OptiScaler takes over) and an OptiScaler.ini editor with Undo. Only settings your OptiScaler version has are shown, and changes made in OptiScaler's in-game menu are shown and kept.
 - Store add-ons can add their own upscaler or frame generation to a game's choices, and mods made for particular games (Luma for Prey, Dishonored 2 and Deus Ex: Mankind Divided) show under "For your games".
 - Measure comparisons list the settings that changed between two runs next to the frame-rate difference.
+- AMDNR Launcher and NeuralHub in the Store, under "Recommended for your Radeon" on AMD cards. They are separate apps that set games up themselves: Upshift downloads them from their authors' GitHub releases (NeuralHub's own setup runs only when you press Run setup), and a game they set up says so on its Overview. Upshift doesn't install or update OptiScaler there until that app removes its files; Measure still works.
 - Settings in categories (General, OptiScaler, Measure, Store & add-ons, Your files, Advanced) with a search box; one line of help per setting. New: page at start-up, open the logs folder, reset settings.
 
 ### Changes

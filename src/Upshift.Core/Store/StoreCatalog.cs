@@ -175,6 +175,13 @@ public sealed class StoreCatalog
             else if (g.Exe is { } exeName && (exeName.IndexOfAny(new[] { '\\', '/' }) >= 0 || !exeName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)))
                 p.Add("a game's exe is a plain file name ending in .exe");
         if (e.Type != StoreTypes.App && e.App is not null) p.Add("only app entries have an app");
+        if (e.Recommend is not null and not ("nvidia" or "amd" or "intel")) p.Add("recommend names nvidia, amd or intel");
+        if (e.Detect is { } detect)
+        {
+            if (e.Type != StoreTypes.App) p.Add("only app entries detect games they set up");
+            if (detect.Files.Count == 0 || detect.Files.Any(f => !SafeRelative(f.TrimEnd('/')) || f.TrimEnd('/').IndexOfAny(new[] { '/', '\\', '*', '?' }) >= 0))
+                p.Add("detect lists plain file or folder names in the game's exe folder");
+        }
         if (e.Type != StoreTypes.DriverFeature && e.Driver is not null) p.Add("only driver-feature entries name a driver");
         if (e.Section is not null && (e.Section != StoreTypes.DriverSection || e.Type != StoreTypes.LinkOnly)) p.Add("only link-only entries have a section, and it can only be \"driver\"");
 
@@ -217,7 +224,11 @@ public sealed class StoreCatalog
                     if (!ValidRegex(e.App.Asset)) p.Add("the app's asset isn't a valid pattern");
                     if (string.IsNullOrWhiteSpace(e.App.Tag)) p.Add("the app has no tag");
                     if (!SafeRelative(e.App.Run) || !e.App.Run!.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) p.Add("the app must start an .exe inside its download");
-                    else if (IsScriptHost(e.App.Run) || IsInstallerName(e.App.Run)) p.Add("an app never runs an installer or a script host");
+                    else if (IsScriptHost(e.App.Run)) p.Add("an app never runs a script host");
+                    // Its own setup only when the entry says so (installs), and then the program is found in Windows' list afterwards.
+                    else if (IsInstallerName(e.App.Run) && e.App.Installs is null) p.Add("an app runs an installer only with \"installs\" (how to find the program afterwards)");
+                    if (e.App.Installs is { } inst && (inst.DisplayName.Trim().Length < 3 || inst.Program is { } prog && (prog.IndexOfAny(new[] { '/', '\\' }) >= 0 || !prog.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))))
+                        p.Add("installs needs a display name (3+ characters) and a plain .exe program name");
                 }
                 break;
             case StoreTypes.DriverFeature:

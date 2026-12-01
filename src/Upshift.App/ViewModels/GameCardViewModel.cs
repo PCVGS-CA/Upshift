@@ -151,7 +151,8 @@ public sealed partial class GameCardViewModel : ObservableObject
         RepairText = NeedsRepair ? RepairExplanation(info, manifest!) : "";
         IniPath = info.TargetDir is null ? "" : Path.Combine(info.TargetDir, "OptiScaler.ini");
         // OptiScaler is 64-bit only, so 32-bit games can't use it.
-        CanInstall = !info.HasAntiCheat && info.TargetDir is not null && !IsInstalledByUs && info.Is64Bit != false;
+        ForeignSetup = Core.Store.ForeignSetups.Find(info.TargetDir) is { Count: > 0 } foreign ? foreign : null;
+        CanInstall = !info.HasAntiCheat && info.TargetDir is not null && !IsInstalledByUs && info.Is64Bit != false && ForeignSetup is null;
         // The key for OptiScaler's in-game menu, shown under Play (the game's own ShortcutKey, else Insert).
         MenuKeyText = IsInstalledByUs && File.Exists(IniPath)
             ? OptiScalerMenuKey.Line(IniFile.Load(IniPath).Get("Menu", "ShortcutKey"), Services.GlobalHotkey.LayoutLanguage(), Services.GlobalHotkey.KeyName) ?? ""
@@ -445,6 +446,8 @@ public sealed partial class GameCardViewModel : ObservableObject
     public string IniPath { get; }
     /// <summary>False for games with anti-cheat (installs stay blocked) and when there's no main exe folder.</summary>
     public bool CanInstall { get; }
+    /// <summary>Set up by a separate app (AMDNR Launcher, NeuralHub): OptiScaler isn't installed or updated here until it's removed there.</summary>
+    public List<Core.Store.ForeignSetup>? ForeignSetup { get; }
     public string Name { get; }
     public string SourceText { get; }
     public string InstallDir { get; }

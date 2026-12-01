@@ -110,6 +110,7 @@ public static partial class OptiScalerInstaller
         if (ReadStoreRecord(target).Entries.Count > 0) return Refuse(log, "Take this game's Upscaler Store add-ons out first; Upshift puts them back after the update.");
         var manifest = ReadManifest(target);
         if (manifest is null or { Removed: true }) return Refuse(log, "OptiScaler isn't installed here by this app, so it wasn't updated.");
+        if (Store.ForeignSetups.Blocker(target) is { } foreign) return Refuse(log, foreign);
         if (isSwitch && manifest.Switch is not null) return Refuse(log, "This game already uses a DLSS 5 build of OptiScaler; switch back first.");
         if (!isSwitch && manifest.Version == plan.Version && manifest.ComponentId == plan.ComponentId)
             return Refuse(log, $"OptiScaler {plan.Version} is already installed here.");
@@ -611,6 +612,7 @@ public static partial class OptiScalerInstaller
 
         var manifest = ReadManifest(target);
         if (manifest is null or { Removed: true }) return Refuse(log, "OptiScaler isn't installed here by this app, so there's nothing to repair.");
+        if (Store.ForeignSetups.Blocker(target) is { } foreign) return Refuse(log, foreign);
         if (manifest.Version != plan.Version) return Refuse(log, $"The repair was prepared for {plan.Version}, but {manifest.Version} is installed.");
         if (!File.Exists(Path.Combine(source, "OptiScaler.dll"))) return Refuse(log, "The downloaded OptiScaler is missing OptiScaler.dll.");
 

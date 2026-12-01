@@ -1363,6 +1363,28 @@ errors and no warnings.
     Balanced preset written (1.5, 0.4) and read back. Not tested: the raw editor dialog and Undo in the app, a provider in
     the dropdowns with a real add-on, Luma installs (37 MB each, and no such game here), a real engine unlock, a real game.
 
+- **1.8.0-test.5 (2026-12-01), not released: AMDNR Launcher and NeuralHub.** Package in `releases\1.8.0-test.5`.
+  - Sources (checked 2026-12-01): `3zwr1/AMD-NR---OptiScaler` release Alpha0.3.5.8.30 asset `AMDNR-Launcher-0.3.5.128.exe` (portable,
+    self-updating; launcher source-available "all rights reserved" in `Launcher/OpenSource`, the mod GPL-3.0; its install records live in
+    `%LOCALAPPDATA%\AMDNR\records`, its backups in the game's `AMDNR_backup\`); `danielblnc/DLSS-NR-on-AMD` v0.9.0 asset
+    `NeuralHub_v0.9.0_setup.exe` (its own setup; licence personal non-commercial, no redistribution; repo has only README/LICENSE/
+    THIRD_PARTY, no file list for its loader).
+  - store.v2.json entries `amdnr-launcher` and `neuralhub` (app, Beta, AMD RDNA 2–4, DX12, `recommend: "amd"`, `detect`), 29 entries,
+    `updated` 2026-12-01T18:00Z. New fields: `StoreEntry.Recommend` (Store section `StoreTypes.RecommendedFor(vendor)` first, only
+    entries fitting the card), `StoreEntry.Detect` {files, notWith} (app entries only), `AppSpec.Installs` {displayName, program}
+    (the only way an app may name an installer as `run`). `StoreApps.Install` keeps a single versioned .exe under `run`;
+    `StoreApps.InstalledProgram` reads HKCU/HKLM Uninstall (DisplayIcon .exe, else InstallLocation\program); `Open(dataDir, entry)`;
+    `RunSetup` (shell start, unelevated). Store page `SetupAppPanel` (Get / Run setup / Open / Remove setup / Check again).
+  - `Core/Store/ForeignSetups.cs`: `Find(exeDir)` (files Upshift recorded in manifest or store record never count; `notWith` ids that
+    are found apps or Upshift's own store entries/components in the game drop the match), `Blocker`. Set from `StoreService.Store`
+    (loaded at `StoreService.Start`). Refused: `OptiScalerInstaller.Preview` (instead of "an OptiScaler copy this app didn't
+    install"), `Update`, `Repair`, `GameUpdates` (update, switch, repair, candidates, test-build list), `TestBuilds.WhyNot`,
+    `StoreSetup.ForGame`, `GameCardViewModel.CanInstall` (`ForeignSetup`), batch install. Overview: `BestOptionView.ForeignNotice`
+    InfoBar "Set up by …" and `BestOptionInput.SetUpBy` (OptiScaler not offered). Measure isn't checked.
+  - Tested: new harness `t10` (scratchpad, 29 checks; t9's source was pruned), the app on throwaway data (`ui3\data`, stand-in games
+    `ui3\games\NR Lab` / `Hub Lab` via `manual-folders.json`; scripts `ui3\ui.ps1`, `ui3\card.ps1`): Radeon section, real Get of both
+    (hashes equal GitHub's), notices, Install greyed, Measure available. Neither program was run (setup → Open untested).
+
 ## Next
 
 1. **DLSS 5 follow-ups:**

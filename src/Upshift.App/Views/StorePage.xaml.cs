@@ -74,9 +74,13 @@ public sealed partial class StorePage : Page
         if (Cards is null) return;
         var list = Visible().ToList();
         Cards.Children.Clear();
-        foreach (var section in StoreTypes.Sections)
+        // Entries recommended for this card's vendor go first, under their own heading, and nowhere else.
+        var vendor = AppServices.EffectiveGpu?.Vendor.ToString().ToLowerInvariant();
+        var recommended = list.Where(e => e.Recommend is { } r && r == vendor && StoreCatalog.FitsGpu(e, AppServices.EffectiveGpu)).ToList();
+        var heading = StoreTypes.RecommendedFor(vendor);
+        foreach (var section in recommended.Count > 0 ? StoreTypes.Sections.Prepend(heading) : StoreTypes.Sections)
         {
-            var inSection = list.Where(e => StoreTypes.SectionOf(e) == section).ToList();
+            var inSection = section == heading ? recommended : list.Where(e => StoreTypes.SectionOf(e) == section && !recommended.Contains(e)).ToList();
             if (inSection.Count == 0) continue;
             var grid = new GridView { SelectionMode = ListViewSelectionMode.None, IsItemClickEnabled = true };
             AutomationProperties.SetName(grid, section);
@@ -163,20 +167,24 @@ public sealed partial class StorePage : Page
         {
             StoreTypes.Builtin => "Open",
             StoreTypes.App when steam is not null => steam == true ? "Open" : "Get on Steam",
+            StoreTypes.App when e.App?.Installs is not null => StoreService.InstalledProgram(e) is not null ? "Open" : app is null ? "Get" : "Run setup",
             StoreTypes.App => app is null ? "Get" : "Open",
             StoreTypes.DriverFeature => "Open",
             StoreTypes.LinkOnly => "Open page",
             _ => "Add to a game"
         };
         var button = new Button { Content = label, Padding = new Thickness(12, 4, 12, 4) };
-        if (label is "Get" or "Add to a game" or "Get on Steam") button.Style = (Style)Application.Current.Resources["AccentButtonStyle"];
+        if (label is "Get" or "Add to a game" or "Get on Steam" or "Run setup") button.Style = (Style)Application.Current.Resources["AccentButtonStyle"];
         AutomationProperties.SetName(button, $"{label}: {e.Name}");
         button.Click += async (_, _) =>
         {
             _selected = e;
             switch (e.Type)
             {
-                case StoreTypes.App when steam is not null || app is not null:
+                case StoreTypes.App when label == "Run setup":
+                    if (StoreService.RunAppSetup(e) is { } swhy) await Message($"{e.Name}'s setup didn't start", swhy);
+                    break;
+                case StoreTypes.App when steam is not null || app is not null || label == "Open":
                     if (StoreService.OpenApp(e) is { } why) await Message($"{e.Name} didn't open", why);
                     break;
                 case StoreTypes.App:
@@ -356,6 +364,11 @@ public sealed partial class StorePage : Page
         }
         var app = StoreService.AppInstalled(e);
         var newest = StoreService.NewestKnown(e.Id);
+        if (e.App?.Installs is not null)
+        {
+            SetupAppPanel(e, app, newest, status, buttons);
+            return;
+        }
         if (StoreNeeds.For(e).Count > 0)
         {
             Detail.Children.Add(new TextBlock { Text = "What it needs", FontSize = 13, FontWeight = FontWeights.SemiBold });
@@ -394,6 +407,65 @@ public sealed partial class StorePage : Page
         Detail.Children.Add(status);
         Detail.Children.Add(Line($"Kept in Upshift's own folder and started from there: nothing is installed in Windows and {e.Name}'s own installer is never run. " +
                                  "Updates follow Settings > Store & add-ons (Ask first by default)."));
+    }
+
+    /// <summary>
+    /// An app installed by its own setup (NeuralHub): Get keeps the author's setup in Upshift's folder (checked against GitHub's
+    /// digest); "Run setup" starts it when the user presses it, never elevated by Upshift; once Windows lists the program, Open.
+    /// </summary>
+    private void SetupAppPanel(StoreEntry e, StoreAppRecord? setup, Upshift.Core.Components.ReleaseInfo? newest, TextBlock status, StackPanel buttons)
+    {
+        if (StoreNeeds.For(e).Count > 0)
+        {
+            Detail.Children.Add(new TextBlock { Text = "What it needs", FontSize = 13, FontWeight = FontWeights.SemiBold });
+            NeedsPanel(e, status);
+        }
+        var program = StoreService.InstalledProgram(e);
+        Detail.Children.Add(Checkmark(setup is not null, setup is null ? "Setup not downloaded" : $"Setup {setup.Version} in Upshift's folder" + (setup.Released is { } r ? $" ({r.LocalDateTime:d MMM yyyy})" : "")));
+        Detail.Children.Add(Checkmark(program is not null, program is null ? $"{e.Name} isn't installed" : $"{e.Name} is installed"));
+        if (program is not null)
+        {
+            var open = new Button { Content = "Open", Style = Accent };
+            AutomationProperties.SetName(open, $"Open {e.Name}");
+            open.Click += async (_, _) => { if (StoreService.OpenApp(e) is { } why) await Message($"{e.Name} didn't open", why); };
+            buttons.Children.Add(open);
+        }
+        if (setup is null)
+        {
+            var get = new Button { Content = program is null ? "Get" : "Get its setup", Style = program is null ? Accent : null, IsEnabled = !_busy };
+            AutomationProperties.SetName(get, $"Get {e.Name}");
+            get.Click += async (_, _) => await GetAppAsync(e);
+            buttons.Children.Add(get);
+        }
+        else
+        {
+            if (newest is not null && newest.Tag != setup.Version)
+            {
+                var update = new Button { Content = $"Get {newest.Tag}", IsEnabled = !_busy };
+                AutomationProperties.SetName(update, $"Get {e.Name} {newest.Tag}");
+                update.Click += async (_, _) => await GetAppAsync(e);
+                buttons.Children.Add(update);
+            }
+            var run = new Button { Content = program is null ? "Run setup" : "Run setup again", Style = program is null ? Accent : null };
+            AutomationProperties.SetName(run, $"Run {e.Name} setup");
+            run.Click += async (_, _) => { if (StoreService.RunAppSetup(e) is { } why) await Message($"{e.Name}'s setup didn't start", why); };
+            buttons.Children.Add(run);
+            var remove = new Button { Content = "Remove setup", IsEnabled = !_busy };
+            AutomationProperties.SetName(remove, $"Remove {e.Name} setup");
+            remove.Click += async (_, _) =>
+            {
+                if (StoreService.RemoveApp(e) is { } why) await Message($"{e.Name}'s setup wasn't removed", why);
+                Fill();
+            };
+            buttons.Children.Add(remove);
+        }
+        var check = new HyperlinkButton { Content = "Check again", Padding = new Thickness(0) };
+        check.Click += (_, _) => ShowDetail();
+        Detail.Children.Add(buttons);
+        Detail.Children.Add(check);
+        Detail.Children.Add(status);
+        Detail.Children.Add(Line($"{e.Name} installs itself with its own setup, which you run from here; Upshift never runs it with admin rights " +
+                                 "(the setup may ask Windows itself). Uninstall it in Windows Settings > Apps. New setups follow Settings > Store & add-ons (Ask first by default)."));
     }
 
     private async Task GetAppAsync(StoreEntry e)

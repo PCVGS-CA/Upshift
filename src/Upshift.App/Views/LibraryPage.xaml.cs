@@ -125,6 +125,7 @@ public sealed partial class LibraryPage : Page
         : card.Info.HasAntiCheat ? "it has anti-cheat, so installs are blocked"
         : card.Info.TargetDir is null ? "its game folder isn't known"
         : card.Info.Is64Bit == false ? "it's a 32-bit game, and OptiScaler is 64-bit only"
+        : card.ForeignSetup is { } foreign ? $"it was set up by {Core.Store.ForeignSetups.Names(foreign)}"
         : card.CanInstall ? null : "it can't be installed";
 
     /// <summary>

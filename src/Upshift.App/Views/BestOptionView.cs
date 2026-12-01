@@ -2,6 +2,7 @@ using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Upshift.App.Services;
 using Upshift.App.ViewModels;
 using Upshift.Core.Advice;
@@ -49,7 +50,8 @@ public sealed class BestOptionView : CardPart
         var input = new BestOptionInput(gpu, rows, game.Api, game.Is64Bit, game.HasAntiCheat, card.Suggestions?.NotWorking == true,
             card.IsInstalledByUs, card.UpscalerUpdateFamilies, upgrade, store,
             store.Where(e => StoreGames.Matches(e, game) && StoreCatalog.FitsGpu(e, gpu)).ToList(),
-            EngineUnlocks.For(game, AppServices.Catalog.EngineUnlocks));
+            EngineUnlocks.For(game, AppServices.Catalog.EngineUnlocks),
+            card.ForeignSetup is { } foreign ? ForeignSetups.Names(foreign) : null);
         return BestOption.Decide(input);
     }
 
@@ -58,6 +60,7 @@ public sealed class BestOptionView : CardPart
         if (Card is not { } card) { Content = null; return; }
         var result = DecideFor(card);
         var body = new StackPanel { Spacing = 10 };
+        if (card.ForeignSetup is { } setups) body.Children.Add(ForeignNotice(setups));
         body.Children.Add(Text("Best option for this game", 16, bold: true));
         body.Children.Add(OptionBlock(card, result.Best, best: true));
         if (result.Others.Count > 0)
@@ -82,6 +85,41 @@ public sealed class BestOptionView : CardPart
             BorderBrush = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["HairlineBrush"], BorderThickness = new Thickness(1), Child = body
         };
         AutomationProperties.SetName(this, "Best option for this game");
+    }
+
+    /// <summary>"Set up by AMDNR Launcher": the files that show it, and its app to change or remove it. Measure still works.</summary>
+    private FrameworkElement ForeignNotice(List<ForeignSetup> setups)
+    {
+        var names = ForeignSetups.Names(setups);
+        var bar = new InfoBar
+        {
+            IsOpen = true, IsClosable = false, Severity = InfoBarSeverity.Informational, Title = $"Set up by {names}",
+            Message = $"Found {string.Join(", ", setups.SelectMany(s => s.Found))}. Change or remove it with {names}. " +
+                      "Upshift doesn't install or update OptiScaler here until it's removed; Measure still works."
+        };
+        AutomationProperties.SetName(bar, $"Set up by {names}");
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        foreach (var setup in setups)
+        {
+            if (StoreService.Store.Find(setup.EntryId) is not { } entry) continue;
+            var installed = entry.App?.Installs is not null ? StoreService.InstalledProgram(entry) is not null : StoreService.AppInstalled(entry) is not null;
+            var button = new Button { Content = installed ? $"Open {entry.Name}" : $"{entry.Name} in the Store" };
+            AutomationProperties.SetName(button, (string)button.Content);
+            button.Click += async (_, _) =>
+            {
+                if (installed && StoreService.OpenApp(entry) is null) return;
+                await RunAsync(Card!, "store:" + entry.Id);
+            };
+            buttons.Children.Add(button);
+        }
+        if (buttons.Children.Count == 1)
+        {
+            var only = (ButtonBase)buttons.Children[0];
+            buttons.Children.Clear();
+            bar.ActionButton = only;
+        }
+        else if (buttons.Children.Count > 1) bar.Content = buttons;
+        return bar;
     }
 
     private FrameworkElement OptionBlock(GameCardViewModel card, GameOption option, bool best)

@@ -391,7 +391,9 @@ public static partial class OptiScalerInstaller
         // A settings file from an earlier install (ours or another) doesn't stop anything: it can be backed up and removed.
         if (ReadManifest(targetDir) is not { Removed: false } && File.Exists(Path.Combine(targetDir, LeftoverIni)))
             preview.Leftovers.Add(LeftoverIni);
-        foreach (var name in ProxyNames.Where(n => IsOptiScalerDll(Path.Combine(targetDir, n))))
+        // A game another app set up (AMDNR Launcher, NeuralHub): said by name, instead of "an OptiScaler copy".
+        if (Store.ForeignSetups.Blocker(targetDir) is { } foreign) preview.Blockers.Add(foreign);
+        else foreach (var name in ProxyNames.Where(n => IsOptiScalerDll(Path.Combine(targetDir, n))))
             preview.Blockers.Add($"{name} is an OptiScaler copy that this app didn't install. Remove it first.");
 
         var proxy = proxyName ?? AutoProxyName(targetDir);

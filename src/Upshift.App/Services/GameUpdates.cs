@@ -51,7 +51,7 @@ public static class GameUpdates
     /// </summary>
     public static List<GameInfo> GamesForTestBuild() =>
         AppServices.Library.Current
-            .Where(g => !g.HasAntiCheat && g.TargetDir is not null
+            .Where(g => !g.HasAntiCheat && g.TargetDir is not null && Core.Store.ForeignSetups.Find(g.TargetDir).Count == 0
                         && OptiScalerInstaller.ReadManifest(g.TargetDir) is { Removed: false, Switch: null } m && m.ComponentId == AppServices.OptiScaler.Id)
             .OrderBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
@@ -93,7 +93,7 @@ public static class GameUpdates
     /// <summary>Games that can be updated, whichever build they use. Games with anti-cheat never are.</summary>
     public static List<GameUpdateCandidate> Candidates() =>
         AppServices.Library.Current
-            .Where(g => !g.HasAntiCheat && g.TargetDir is not null)
+            .Where(g => !g.HasAntiCheat && g.TargetDir is not null && Core.Store.ForeignSetups.Find(g.TargetDir).Count == 0)
             .Select(g => (Game: g, Manifest: OptiScalerInstaller.ReadManifest(g.TargetDir!)))
             .Where(x => x.Manifest is { Removed: false } m && ComponentFor(m.ComponentId).Installable)
             .Select(x => TargetFor(x.Manifest!.Version, x.Manifest.ComponentId) is { } target
@@ -122,6 +122,7 @@ public static class GameUpdates
         RunAsync(game, progress, async manifest =>
         {
             if (game.HasAntiCheat) return Fail("Installs are blocked for games with anti-cheat.");
+            if (Core.Store.ForeignSetups.Blocker(game.TargetDir) is { } foreign) return Fail(foreign);
             var component = ComponentFor(manifest.ComponentId);
             var into = to ?? component;   // a test build, or back from one, is an update to another component
             var installed = manifest.Version;
@@ -167,6 +168,7 @@ public static class GameUpdates
         RunAsync(game, progress, async manifest =>
         {
             if (game.HasAntiCheat) return Fail("Installs are blocked for games with anti-cheat.");
+            if (Core.Store.ForeignSetups.Blocker(game.TargetDir) is { } foreign) return Fail(foreign);
             if (AppServices.PretendGpu is not null) return Fail("A pretend graphics card is set in Settings, so nothing is installed. Turn it off first.");
             if (manifest.Switch is not null) return Fail("This game already uses a DLSS 5 build.");
             var fork = ComponentFor(backend.ComponentId);
@@ -327,6 +329,7 @@ public static class GameUpdates
         RunAsync(game, progress, async manifest =>
         {
             if (game.HasAntiCheat) return Fail("Installs are blocked for games with anti-cheat.");
+            if (Core.Store.ForeignSetups.Blocker(game.TargetDir) is { } foreign) return Fail(foreign);
             if (manifest.Version is not { } version) return Fail("The install record doesn't say which version is installed.");
             var component = ComponentFor(manifest.ComponentId);
             var source = await AppServices.Components.EnsureAsync(component, version, progress, CancellationToken.None);

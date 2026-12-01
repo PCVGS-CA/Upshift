@@ -28,7 +28,8 @@ public sealed record BestOptionInput(
     bool AmdFsr4Upgrade,
     IReadOnlyList<StoreEntry> Store,
     IReadOnlyList<StoreEntry> GameMods,
-    IReadOnlyList<EngineUnlock> Unlocks);
+    IReadOnlyList<EngineUnlock> Unlocks,
+    string? SetUpBy = null);
 
 public sealed record BestOptionResult(GameOption Best, IReadOnlyList<GameOption> Others, bool OptiScalerCanHook, string? WhyNotOptiScaler);
 
@@ -61,6 +62,7 @@ public static class BestOption
     public static string? WhyNotOptiScaler(BestOptionInput i)
     {
         if (i.AntiCheat) return "the game has anti-cheat";
+        if (i.SetUpBy is { } other) return $"{other} set this game up; don't use it and Upshift's OptiScaler on the same game";
         if (i.Is64Bit == false) return "it's a 32-bit game";
         if ((i.Api & (GraphicsApi.D3D11 | GraphicsApi.D3D12 | GraphicsApi.Vulkan)) == 0) return "OptiScaler works with DirectX 11, DirectX 12 and Vulkan games";
         if (i.WikiNotWorking) return "the OptiScaler wiki lists this game as not working";

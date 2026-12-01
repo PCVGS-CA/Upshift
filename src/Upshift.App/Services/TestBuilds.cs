@@ -32,6 +32,7 @@ public static class TestBuilds
     {
         if (!Allowed) return "Turn on \"Allow OptiScaler test builds\" in Settings > OptiScaler.";
         if (game.HasAntiCheat) return "Not for games with anti-cheat.";
+        if (Core.Store.ForeignSetups.Blocker(game.TargetDir) is { } foreign) return foreign;
         if (manifest is not { Removed: false }) return "Install OptiScaler with Upshift first.";
         if (manifest.Switch is not null) return "Not available while the DLSS 5 build is on in this game. Switch back to regular OptiScaler first.";
         return null;

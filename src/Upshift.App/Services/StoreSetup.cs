@@ -41,6 +41,7 @@ public static class StoreSetup
         if (e.Games is { Count: > 0 } && !StoreGames.Matches(e, g)) return Blocked("Made for other games");
         if (g.HasAntiCheat) return Blocked("Anti-cheat: blocked");
         if (g.TargetDir is null) return Blocked("The game's folder isn't known");
+        if (StoreService.ForeignSetupsIn(g) is { Count: > 0 } foreign) return Blocked($"Set up by {ForeignSetups.Names(foreign)}: remove it there first");
         if (e.Type == StoreTypes.AuthorSetup && AuthorSetup.Blocked(AppServices.DataDir).TryGetValue(e.Id, out var unsafeWhy)) return Blocked($"Can't be managed safely on this PC: {unsafeWhy}");
         if (!StoreCatalog.FitsGpu(e, AppServices.Gpu)) return Blocked("Not for this graphics card");
         if (!StoreCatalog.FitsApi(e, g.Api)) return Blocked($"Not {string.Join(" / ", e.Apis.Select(ApiName))}");

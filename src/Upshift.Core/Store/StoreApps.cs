@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using Microsoft.Win32;
 using Upshift.Core.Install;
 
 namespace Upshift.Core.Store;
@@ -71,6 +72,10 @@ public static class StoreApps
                 Directory.CreateDirectory(Path.GetDirectoryName(to)!);
                 File.Copy(file, to);
             }
+            // One .exe download whose name carries its version (AMDNR-Launcher-0.3.5.128.exe) is kept under the fixed "run" name.
+            if (!File.Exists(Path.Combine(staging, run)) && Directory.GetDirectories(staging).Length == 0 && Directory.GetFiles(staging) is { Length: 1 } one
+                && one[0].EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && run.IndexOfAny(new[] { '\\', '/' }) < 0)
+                File.Move(one[0], Path.Combine(staging, run));
             // A release zip with one top folder ("Magpie-v0.13.0\…") is used from inside it, so "run" is relative to the app.
             if (!File.Exists(Path.Combine(staging, run)) && Directory.GetFiles(staging).Length == 0 && Directory.GetDirectories(staging) is { Length: 1 } single
                 && File.Exists(Path.Combine(single[0], run)))
@@ -118,11 +123,60 @@ public static class StoreApps
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return ex.Message; }
     }
 
-    /// <summary>Starts the app's program, never elevated by Upshift (the program may still ask Windows itself).</summary>
-    public static string? Open(string dataDir, string id)
+    /// <summary>
+    /// For an app installed by its own setup (<see cref="AppSpec.Installs"/>): its program, from Windows' list of installed
+    /// programs (HKCU and HKLM, 64- and 32-bit views): the entry's icon when it's an .exe, else InstallLocation\Program.
+    /// </summary>
+    public static string? InstalledProgram(AppInstalls installs)
     {
-        if (Installed(dataDir, id) is not { } record) return "It isn't in Upshift's folder.";
-        var exe = ExePath(dataDir, record);
+        foreach (var (hive, view) in new[] { (RegistryHive.CurrentUser, RegistryView.Default),
+                     (RegistryHive.LocalMachine, RegistryView.Registry64), (RegistryHive.LocalMachine, RegistryView.Registry32) })
+        {
+            try
+            {
+                using var root = RegistryKey.OpenBaseKey(hive, view);
+                using var uninstall = root.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall");
+                if (uninstall is null) continue;
+                foreach (var name in uninstall.GetSubKeyNames())
+                {
+                    using var key = uninstall.OpenSubKey(name);
+                    if (key?.GetValue("DisplayName") is not string display || !display.StartsWith(installs.DisplayName, StringComparison.OrdinalIgnoreCase)) continue;
+                    if (key.GetValue("DisplayIcon") is string icon)
+                    {
+                        var path = icon.Split(',')[0].Trim().Trim('"');
+                        if (path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && !StoreCatalog.IsInstallerName(path) && File.Exists(path)) return path;
+                    }
+                    if (key.GetValue("InstallLocation") is string location && installs.Program is { } program
+                        && File.Exists(Path.Combine(location.Trim().Trim('"'), program))) return Path.Combine(location.Trim().Trim('"'), program);
+                }
+            }
+            catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException) { }
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Starts the app's program, never elevated by Upshift (the program may still ask Windows itself). For an app installed by its
+    /// own setup that's the installed program; before it's installed, "Run setup" (<see cref="RunSetup"/>) comes first.
+    /// </summary>
+    public static string? Open(string dataDir, StoreEntry entry)
+    {
+        if (entry.App?.Installs is { } installs)
+            return InstalledProgram(installs) is { } program ? Start(program) : $"{entry.Name} isn't installed yet: run its setup first.";
+        if (Installed(dataDir, entry.Id) is not { } record) return "It isn't in Upshift's folder.";
+        return Start(ExePath(dataDir, record));
+    }
+
+    /// <summary>Starts the author's own setup kept in Upshift's folder (only for apps with <see cref="AppSpec.Installs"/>), unelevated by Upshift.</summary>
+    public static string? RunSetup(string dataDir, StoreEntry entry)
+    {
+        if (entry.App?.Installs is null) return $"{entry.Name} has no setup.";
+        if (Installed(dataDir, entry.Id) is not { } record) return "Its setup isn't in Upshift's folder: Get it first.";
+        return Start(ExePath(dataDir, record));
+    }
+
+    private static string? Start(string exe)
+    {
         try
         {
             Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(exe)! })?.Dispose();

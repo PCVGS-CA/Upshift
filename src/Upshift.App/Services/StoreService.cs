@@ -18,7 +18,19 @@ namespace Upshift.App.Services;
 public static class StoreService
 {
     private static StoreCatalog? _store;
-    public static StoreCatalog Store => _store ??= StoreCatalog.Load(AppServices.DataDir);
+    public static StoreCatalog Store
+    {
+        get
+        {
+            if (_store is not null) return _store;
+            _store = StoreCatalog.Load(AppServices.DataDir);
+            ForeignSetups.Entries = _store.Entries;   // the install checks (OptiScaler's Preview, Update, Repair) read it
+            return _store;
+        }
+    }
+
+    /// <summary>A game set up by a separate app (AMDNR Launcher, NeuralHub), from its files in the exe folder.</summary>
+    public static List<ForeignSetup> ForeignSetupsIn(GameInfo game) => ForeignSetups.Find(game.TargetDir, Store.Entries);
 
     /// <summary>A message for the Library ("ANR updated to FG-V.B16: …"), and whether it offers "Update now".</summary>
     public static event Action<string, bool>? Notice;
@@ -178,8 +190,15 @@ public static class StoreService
             var installed = Core.Discovery.SteamSource.AppInstalled(steam);
             return LaunchUri(installed ? $"steam://rungameid/{steam}" : $"steam://store/{steam}", entry.Repo);
         }
-        return StoreApps.Open(AppServices.DataDir, entry.Id) is { } why ? Helpers.ScreenText.Clean(why) : null;
+        return StoreApps.Open(AppServices.DataDir, entry) is { } why ? Helpers.ScreenText.Clean(why) : null;
     }
+
+    /// <summary>"Run setup" for an app installed by its own setup (NeuralHub): the author's setup, unelevated by Upshift.</summary>
+    public static string? RunAppSetup(StoreEntry entry) =>
+        StoreApps.RunSetup(AppServices.DataDir, entry) is { } why ? Helpers.ScreenText.Clean(why) : null;
+
+    /// <summary>An app installed by its own setup: its program when Windows lists it.</summary>
+    public static string? InstalledProgram(StoreEntry entry) => entry.App?.Installs is { } i ? StoreApps.InstalledProgram(i) : null;
 
     /// <summary>A driver feature's "Open": the vendor's app when it's installed, else the vendor's page.</summary>
     public static string? OpenDriverApp(StoreEntry entry)
@@ -377,6 +396,7 @@ public static class StoreService
 
     public static void Start()
     {
+        _ = Store;   // loaded now, so the install checks know which games other apps set up
         _ = Task.Run(async () =>
         {
             try { await StoreCatalog.RefreshAsync(AppServices.DataDir, AppInfo.UserAgent, CancellationToken.None); }
@@ -448,7 +468,10 @@ public static class StoreService
         foreach (var app in AppsBehind())
         {
             if (StoreApps.Running(AppServices.DataDir, app.Id) is not null) { waiting.Add(app.Name); continue; }
-            if (await GetAppAsync(app, null) is null) Notice?.Invoke($"{app.Name} updated to {NewestSeen[app.Id].Tag}: {Anr.NotesLine(NewestSeen[app.Id].Notes)}", false);
+            if (await GetAppAsync(app, null) is null)
+                Notice?.Invoke(app.App?.Installs is not null
+                    ? $"{app.Name} {NewestSeen[app.Id].Tag}'s setup is downloaded: run it from the Store to install it."
+                    : $"{app.Name} updated to {NewestSeen[app.Id].Tag}: {Anr.NotesLine(NewestSeen[app.Id].Notes)}", false);
         }
         foreach (var (game, entry, _) in Behind())
         {
