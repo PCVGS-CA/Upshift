@@ -1390,6 +1390,28 @@ errors and no warnings.
   29d8a56b…d770, portable 6d5be6c8…916a. main now has store.v2.json (1.8+) and the 1.8 catalog.v2.json (optiScalerPresets,
   engineUnlocks: older copies ignore them). `gh` isn't installed here; the release was checked in the browser pane.
 
+- **1.8.1 (2026-12-02), released at the user's "commit this as v1.8.1 please and release"** (built as the planned 1.9.0-test.1).
+  - **AMDNR as the route on Radeon:** catalog.v2.json `amdnr` {storeEntry, gpus: amd RDNA 4/3/2} (desktop only), `Core/Advice/Amdnr.cs`,
+    `AppServices.AmdnrActive` (supported card and `AppSettings.UseOptiScalerOnRadeon` off). Then: BestOption's first option is AMDNR
+    Launcher (Get/Open, `open-app:`), OptiScaler only as "OptiScaler with HelixSR" when HelixSR 3 is set up; `GameCardViewModel.HiddenForAmdnr`
+    hides Install (`ShowInstallButton`, `NotInstalledText`); Dlss5View collapsed (unless already switched); Store hides `dlss5` builtin and
+    `amd-nr` (`StoreService.HiddenForAmdnr`). Games with OptiScaler: Overview InfoBar Keep / Remove OptiScaler and use AMDNR
+    (`AmdnrNoteGames`). First start / after a major.minor update: dialog (`AmdnrNoteShownFor`). Settings > OptiScaler switch
+    (`GameUpdates.RefreshAllCards`). Wording in README, About, Store subtitle.
+  - **HelixSR 3.4.1:** catalog `helixSr3` (pinned zip 31ab3fce…, setup/helixsr_setup.py, launch_synth.exe, DLLs, ps1; tools python/numpy/dxc
+    with the ps1's URLs+hashes); `helixSr` stays 1.4.3 for older copies and 1.4.3 games. `Core/Install/HelixSr3.cs` (modes, `IniFor`:
+    HLX DLSS = Dx12Upscaler=dlss + [DLSS] HelixSR=true + LoadAsiPlugins=true; Preset K same, picked in the game's menu (no ini key);
+    HLX FSR 4 = ffx; Full = "HLX FSR 4 Full"; `LeftOutOfPackage` = Streamline, HelixSR-FG, readmes), `HelixSr3Setup.cs` (download, hash
+    checks, tools into %LOCALAPPDATA%\HelixSR, runs `python helixsr_setup.py <rel>\HelixSR --dxc … --no-fg --yes [--preset-k]`, never
+    helixsr_install.py, whose --yes updates games; package in data\helixsr\v3\scaler). Per game: `GameUpdates.SwitchToHelixSrAsync`
+    (SwitchBuild, component `helixsr-scaler`), modes in the Upscaler dropdown with levels; other upscaler → SwitchBack first. Update,
+    Repair, test builds refuse scaler games. store.v2.json helixsr `helixModes` (HelixSR's GPU table → Upshift generations; new
+    generations Pascal, Vega, Polaris in GpuClassifier). HelixSrRowView rewritten (modes, Preset K checkbox, Remove switches games back).
+  - Tested: harness t10 29/29, t11 54/54 (tables, route, best option, the real setup's package, a real 0.9.4 → HelixSR Scaler → modes →
+    switch back exact → switch → uninstall exact); the real 3.4.1 setup with Preset K in Claude's sandbox (network ~3 min); the app on
+    throwaway data (RX 9070 XT: start note, Overview AMDNR first, Install with HelixSR set up, the four modes with levels, HLX DLSS switch
+    written, XeSS switched back). Not tested: HelixSR in a real game, the Keep/Remove note's Remove, a real Radeon RX 6000/7000, GTX/Arc.
+
 ## Next
 
 1. **DLSS 5 follow-ups:**

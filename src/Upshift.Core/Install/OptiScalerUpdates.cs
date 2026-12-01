@@ -487,7 +487,7 @@ public static partial class OptiScalerInstaller
             // An update of the DLSS 5 build made while switched had its own undo copy; the regular build can't use it.
             if (buildUndo is not null && buildUndo != restored!.LastUpdate?.UndoFolder) TryDeleteFolder(Path.Combine(target, buildUndo));
             TryDeleteFolder(returnDir);
-            var message = $"OptiScaler {restored!.Version} is back, as it was before the switch to DLSS 5.";
+            var message = $"OptiScaler {restored!.Version} is back, as it was before the switch.";
             log.Write("  done: " + message);
             return new InstallResult { Success = true, Manifest = restored, Message = message };
         }

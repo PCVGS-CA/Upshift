@@ -2,6 +2,20 @@
 
 All notable changes to Upshift. Each release's section becomes its GitHub release notes, so the heading must be `## [x.y.z]` with the same version as `Directory.Build.props` (a date after it is fine).
 
+## [1.8.1] - 2026-12-02
+
+AMDNR on Radeon, and HelixSR 3.4.1 for more cards.
+
+### New
+
+- Best on NVIDIA and Intel. On Radeon, it works alongside AMDNR: on Radeon RX 6000–9000 cards, each game's Overview suggests AMDNR Launcher (DLSS 5 neural rendering and the DLSS features in DX12 games), and Upshift's own OptiScaler install, DLSS 5 build and AMD-NR are hidden. Settings > OptiScaler > "Use OptiScaler on my Radeon instead of AMDNR" brings them back. Games that already have OptiScaler keep it exactly as it is, with a one-time choice to keep it or remove it and use AMDNR. Measure, DLSS/FSR/XeSS file updates, AMD's FSR 4 switch and the Store work on every card.
+- HelixSR 3.4.1: HLX DLSS, Preset K, HLX FSR 4 and HLX FSR 4 Full as upscaler choices in DirectX 12 games, each with how sure HelixSR's own GPU table is for your card ("Expected", "May work"…). Now for GTX 10/16, Radeon RX 400 to RX 9000 (and Steam Deck-class graphics) and Arc cards; RTX cards don't need it. Picking a mode switches the game to HelixSR Scaler, HelixSR's own OptiScaler, with an exact way back. Preset K is optional in the setup.
+
+### Changes
+
+- HelixSR's setup runs only HelixSR's build step: it never changes a game. Games set up with HelixSR 1.4.3 keep working.
+- Older Radeon (RX 400/500, Vega) and GTX 10 cards are recognised by name.
+
 ## [1.8.0] - 2026-12-01
 
 A Store you can install from, tidier Settings, and Updates for what's on your PC.
