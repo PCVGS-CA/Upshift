@@ -9,23 +9,20 @@ using Upshift.Core.Services;
 namespace Upshift.App.Views;
 
 /// <summary>
-/// HelixSR's row on the Updates page (experimental, still in testing), on every PC. On RDNA 1 and RDNA 2 cards (or with
-/// the developer testing switch) it has a working "Set up" button; elsewhere the button is off and the row says why.
-/// Setting up shows a notice first (what HelixSR is, everything its setup downloads and runs, that nothing it ships is
-/// signed, time and disk space, and Smart App Control), then starts the setup in HelixSrSetupSession, which runs
-/// independently of any page: each Updates page makes its own row, which shows the session's state and follows it.
-/// "Remove" switches the games that use HelixSR back first, then deletes Upshift's shared folder, and offers to delete
-/// the setup's tools too. Drawing the row and every button are guarded: HelixSR's state never closes Upshift.
+/// HelixSR's panel (Store > HelixSR), experimental. It lists this card's HelixSR modes with their levels (the Store's HelixSR
+/// entry, HelixSR's own GPU table); cards it doesn't list get the reason (RTX cards don't need it). "Set up" shows a notice
+/// first (what HelixSR is, everything the setup downloads and runs, time and disk space, Smart App Control, and Preset K as
+/// an option), then starts the setup in HelixSrSetupSession, which runs independently of any page. "Remove HelixSR" switches
+/// the games that use it back first (HelixSR 3's games to Upshift's OptiScaler, 1.4.3's to their previous upscaler), then
+/// deletes the shared files and offers to delete the setup's tools. Drawing and every button are guarded.
 /// </summary>
 public sealed class HelixSrRowView : UserControl
 {
-    public const string StillInTesting = "Still in testing";
-
     private readonly StackPanel _body = new() { Spacing = 6 };
     private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromSeconds(1) };
     private TextBlock? _progressText;
 
-    /// <summary>The last Remove's message (kept for the session, so it's still there after changing pages).</summary>
+    /// <summary>The last Remove's message (kept for the session).</summary>
     private static string? _removeMessage;
     private static bool _removeFailed;
 
@@ -38,7 +35,6 @@ public sealed class HelixSrRowView : UserControl
             Child = _body
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(this, "HelixSR");
-        // The elapsed time counts every second while a setup runs, whether or not the setup prints anything.
         _clock.Tick += (_, _) => UpdateProgressText();
         Loaded += (_, _) =>
         {
@@ -58,14 +54,13 @@ public sealed class HelixSrRowView : UserControl
     private void OnChanged() => Refresh();
     private void OnGpuChanged() => DispatcherQueue?.TryEnqueue(Refresh);
 
-    /// <summary>Draws the row. Never throws: if anything about HelixSR can't be shown, a plain "Not set up" row says why.</summary>
     public void Refresh()
     {
         try { RefreshCore(); }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             _body.Children.Clear();
-            _body.Children.Add(new TextBlock { Text = $"{HelixSr.RowName} ({HelixSr.Experimental}, {StillInTesting.ToLowerInvariant()}): Not set up", FontWeight = FontWeights.SemiBold });
+            _body.Children.Add(new TextBlock { Text = "HelixSR: not set up", FontWeight = FontWeights.SemiBold });
             _body.Children.Add(Line($"Upshift couldn't show HelixSR's state: {Helpers.ScreenText.Clean(ex.Message)}"));
         }
     }
@@ -74,67 +69,71 @@ public sealed class HelixSrRowView : UserControl
     {
         _body.Children.Clear();
         _progressText = null;
-        var release = HelixSrGames.Release;
-        var card = HelixSrGames.Card;
-        var state = HelixSrGames.State;
-        var installed = state.Installed;
+        var release = HelixSrGames.Release3;
+        var modes = HelixSrGames.Modes;
+        var installed = HelixSr3.Installed(AppServices.DataDir);
+        var legacy = HelixSrGames.Installed;
         var running = HelixSrSetupSession.Running;
-
-        // ---- name, Experimental, version, button ----
-        var name = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
-        name.Children.Add(new TextBlock { Text = HelixSr.RowName, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
-        name.Children.Add(Badge(HelixSr.Experimental));
-
-        var onPc = running ? "Setting up…" : installed is null ? "Not set up" : $"Set up: v{installed.Version}";
-        var latest = release is null ? "" : $"Checked by Upshift: v{release.Version}";
-        var button = new Button { MinWidth = 150, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 44, 0) };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, "HelixSR action");
         var newer = installed is not null && release is not null && installed.Version != release.Version;
+
+        // ---- state and the main button ----
+        var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+        head.Children.Add(new TextBlock
+        {
+            Text = running ? "Setting up…" : installed is null ? "Not set up" : $"Set up: HelixSR {installed.Version}" + (installed.PresetK ? " with Preset K" : ""),
+            FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center
+        });
+        var button = new Button { MinWidth = 140 };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, "HelixSR action");
         if (running)
         {
             button.Content = "Cancel";
             button.Click += (_, _) => HelixSrSetupSession.Cancel();
         }
-        else if (installed is not null && !newer)
+        else if (installed is null || newer || (modes.Any(m => m.Id == HelixSr3.PresetK) && !installed.PresetK))
         {
-            button.Content = "Remove";
-            button.Click += async (_, _) => await Guarded(RemoveAsync);
-        }
-        else
-        {
-            button.Content = newer ? $"Set up v{release!.Version}" : "Set up";
-            button.IsEnabled = card.CanSetUp && release is not null;
+            button.Content = installed is null ? "Set up" : newer ? $"Set up {release!.Version}" : "Set up again with Preset K";
+            button.Style = (Style)Application.Current.Resources["AccentButtonStyle"];
+            button.IsEnabled = modes.Count > 0 && release is not null;
             button.Click += async (_, _) => await Guarded(SetUpAsync);
         }
+        else button.Visibility = Visibility.Collapsed;
+        head.Children.Add(button);
+        if ((installed is not null || legacy is not null || HelixSrGames.State.Status != HelixSrStatus.NotSetUp) && !running)
+        {
+            var remove = new Button { Content = "Remove HelixSR" };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(remove, "Remove HelixSR");
+            remove.Click += async (_, _) => await Guarded(RemoveAsync);
+            head.Children.Add(remove);
+        }
+        _body.Children.Add(head);
 
-        // The same columns as the other rows on the Updates page; the button stops where theirs do (before their chevron).
-        var grid = new Grid { ColumnSpacing = 12 };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(UpdatesPage.NameWidth) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(UpdatesPage.OnPcWidth) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(UpdatesPage.LatestWidth) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var onPcBlock = new TextBlock { Text = onPc, FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
-        var latestBlock = new TextBlock { Text = latest, FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
-        Grid.SetColumn(onPcBlock, 1);
-        Grid.SetColumn(latestBlock, 2);
-        Grid.SetColumn(button, 3);
-        grid.Children.Add(name);
-        grid.Children.Add(onPcBlock);
-        grid.Children.Add(latestBlock);
-        grid.Children.Add(button);
-        _body.Children.Add(grid);
+        // ---- this card's modes ----
+        if (modes.Count > 0)
+        {
+            _body.Children.Add(new TextBlock { Text = $"On your {AppServices.EffectiveGpu?.Name}", FontSize = 13, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 6, 0, 0) });
+            foreach (var mode in modes)
+            {
+                var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+                row.Children.Add(new TextBlock { Text = mode.Label, FontSize = 13, Width = 120, VerticalAlignment = VerticalAlignment.Center });
+                row.Children.Add(LevelBadge(mode.Level));
+                row.Children.Add(new TextBlock { Text = HelixSr3.What(mode.Id), FontSize = 12, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 420 });
+                _body.Children.Add(row);
+            }
+            if (modes[0].Note is { } note) _body.Children.Add(Subtle(note));
+            _body.Children.Add(Subtle("Levels are from HelixSR's own GPU table: tested only on its author's AMD BC-250; \"Expected\" means a tuned path nobody has run on this card yet."));
+            _body.Children.Add(Subtle("Pick a mode on a game's Upscaling tab. HelixSR and FSR 4 use the same slot, so only one of them is on in a game."));
+        }
+        else if (HelixSrGames.WhyNot is { } why) _body.Children.Add(Line(why, strong: true));
 
-        _body.Children.Add(Subtle(HelixSr.RowSubtitle));
-        _body.Children.Add(Line($"{StillInTesting}: HelixSR's setup has completed once on a Radeon RX 6600, but HelixSR hasn't been run in a game by Upshift's developer yet. It stays off until you set it up and choose it for a game."));
-
-        // ---- the running setup: step, elapsed time (counted every second), progress bar ----
+        // ---- the running setup ----
         if (running)
         {
             _progressText = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
             UpdateProgressText();
             _body.Children.Add(_progressText);
             _body.Children.Add(new ProgressBar { Minimum = 0, Maximum = 1, Value = HelixSrSetupSession.Fraction, MaxWidth = 520, HorizontalAlignment = HorizontalAlignment.Left });
-            _body.Children.Add(Subtle("You can use the rest of Upshift meanwhile; the setup keeps running and this row follows it."));
+            _body.Children.Add(Subtle("You can use the rest of Upshift meanwhile; the setup keeps running and this panel follows it."));
             _clock.Start();
         }
         else _clock.Stop();
@@ -142,17 +141,14 @@ public sealed class HelixSrRowView : UserControl
         // ---- the last result ----
         if (!running && HelixSrSetupSession.LastResult is { } last)
         {
-            var took = HelixSrSetupSession.LastDuration is { } d ? $" It took {d:m\\:ss}." : "";
-            if (last.Success)
-                _body.Children.Add(Line($"{last.Message}{took} Choose \"{HelixSr.ChoiceLabel}\" as the upscaler in a game's OptiScaler options."));
+            var took = HelixSrSetupSession.LastDuration is { } d ? $" It took {d:h\\:mm\\:ss}." : "";
+            if (last.Success) _body.Children.Add(Line($"{last.Message}{took} Pick a HelixSR mode on a game's Upscaling tab."));
             else
             {
                 var sac = SmartAppControl.Read();
                 _body.Children.Add(Line(last.Message + took + " Nothing was kept, and no game was changed."
                     + (last.MaybeBlocked && sac is SmartAppControlState.On or SmartAppControlState.Evaluation
-                        ? " Smart App Control is on, and Windows may have blocked HelixSR's unsigned helper program. Upshift doesn't work around that: " +
-                          "HelixSR can only be set up on this PC with Smart App Control off, which is your choice to make in Windows Security."
-                        : ""), strong: true));
+                        ? " Smart App Control is on and may have blocked HelixSR's unsigned helper program. Upshift doesn't work around that." : ""), strong: true));
                 if (last.Output is { Length: > 0 } output)
                     _body.Children.Add(new Expander
                     {
@@ -162,70 +158,51 @@ public sealed class HelixSrRowView : UserControl
             }
         }
         if (!running && _removeMessage is { } removed) _body.Children.Add(Line(removed, strong: _removeFailed));
-
-        // ---- a setup that's incomplete or can't be read: "Not set up", and why ----
-        if (!running && state.Status == HelixSrStatus.Incomplete)
-            _body.Children.Add(Line($"Not set up: {state.Missing} is missing from HelixSR's shared folder (a setup that didn't finish, or files removed by hand). " +
-                                    (card.CanSetUp ? "Set it up again, or remove what's there." : "Remove what's there."), strong: true));
-        if (!running && state.Status == HelixSrStatus.Unreadable)
-            _body.Children.Add(Line($"Not set up: Upshift couldn't read HelixSR's state. {state.Problem?.TrimEnd('.')}. " +
-                                    (card.CanSetUp ? "Set it up again, or remove what's there." : "Remove what's there."), strong: true));
-        if (!running && state.Status is HelixSrStatus.Incomplete or HelixSrStatus.Unreadable)
-        {
-            var clean = new HyperlinkButton { Content = "Remove what's there", Padding = new Thickness(0), FontSize = 12 };
-            clean.Click += async (_, _) => await Guarded(RemoveAsync);
-            _body.Children.Add(clean);
-        }
-
-        // ---- why not, untested, testing ----
-        if (!card.CanSetUp && card.Reason is { } why) _body.Children.Add(Line(why, strong: true));
-        if (card.ShownForTesting && card.Reason is { } testing) _body.Children.Add(Line(testing));
-        if (card.CanSetUp && card.Untested && !card.ShownForTesting)
-            _body.Children.Add(Line("Untested: nobody has tried HelixSR on an RDNA 1 card (RX 5000) yet. Please report how it goes with Report a problem."));
-        if (newer)
-            _body.Children.Add(Line($"Upshift has checked HelixSR v{release!.Version}. Set it up again to use it; until then games keep using v{installed!.Version}."));
-        if (AppServices.PretendGpu is { } pretend && card.CanSetUp)
+        if (newer) _body.Children.Add(Line($"Upshift has checked HelixSR {release!.Version}. Set it up again to use it; games keep their HelixSR {installed!.Version} until you pick a mode again."));
+        if (AppServices.PretendGpu is { } pretend && modes.Count > 0)
             _body.Children.Add(Line($"Preview for {pretend.Name}: nothing is set up while a pretend card is set (Settings > Developer options)."));
 
-        // ---- where, how many games, the project page ----
-        if (installed is not null && !running)
+        // ---- games ----
+        if (!running)
         {
-            var games = HelixSrGames.GamesUsingIt();
-            _body.Children.Add(Subtle($"Shared folder: {HelixSrGames.FilesDir}. " +
-                                      (games.Count == 0 ? "No game uses it yet: choose it as the upscaler in a game's OptiScaler options."
-                                                        : $"Used by {string.Join(", ", games.Select(g => g.Name))}.")));
+            var scaler = HelixSrGames.ScalerGames();
+            if (installed is not null)
+                _body.Children.Add(Subtle(scaler.Count == 0 ? "No game uses HelixSR yet." : $"Used by {string.Join(", ", scaler.Select(g => g.Name))}."));
+            var old = HelixSrGames.GamesUsingIt();
+            if (old.Count > 0)
+                _body.Children.Add(Subtle($"Still on HelixSR {legacy?.Version ?? "1.4.3"}: {string.Join(", ", old.Select(g => g.Name))}. They keep working; pick a HelixSR mode on their Upscaling tab to move them."));
         }
         if (release is not null && Uri.TryCreate(release.PageUrl, UriKind.Absolute, out var page))
             _body.Children.Add(new HyperlinkButton { Content = "HelixSR on GitHub", NavigateUri = page, Padding = new Thickness(0), FontSize = 12 });
     }
 
-    /// <summary>"Building the network, step 5 of 5 (…) · 4:12 so far".</summary>
     private void UpdateProgressText()
     {
         if (_progressText is null) return;
         if (!HelixSrSetupSession.Running) { _clock.Stop(); return; }
         var elapsed = HelixSrSetupSession.StartedUtc is { } s ? DateTime.UtcNow - s : TimeSpan.Zero;
-        _progressText.Text = $"{HelixSrSetupSession.Step}… {elapsed:m\\:ss} so far";
+        _progressText.Text = $"{HelixSrSetupSession.Step}… {elapsed:h\\:mm\\:ss} so far";
     }
 
     // ---------------- set up ----------------
 
     private async Task SetUpAsync()
     {
-        var release = HelixSrGames.Release;
+        var release = HelixSrGames.Release3;
         if (release is null || HelixSrSetupSession.Running || XamlRoot is null) return;
         if (AppServices.PretendGpu is not null)
         {
             await Dialog("Nothing was set up", "A pretend graphics card is set in Settings > Developer options, so HelixSR isn't set up. Turn it off first.");
             return;
         }
-        if (!await NoticeAsync(release)) return;
+        var presetK = await NoticeAsync(release);
+        if (presetK is null) return;
         _removeMessage = null;
-        HelixSrSetupSession.Start(release);
+        HelixSrSetupSession.Start(release, presetK.Value);
     }
 
-    /// <summary>The notice the user must accept before the setup runs.</summary>
-    private async Task<bool> NoticeAsync(Core.Catalog.HelixSrRelease release)
+    /// <summary>The notice the user must accept before the setup runs. Returns whether to build Preset K, or null when cancelled.</summary>
+    private async Task<bool?> NoticeAsync(Core.Catalog.HelixSr3Release release)
     {
         var panel = new StackPanel { Spacing = 10, MaxWidth = 560 };
         var sac = SmartAppControl.Read();
@@ -234,19 +211,14 @@ public sealed class HelixSrRowView : UserControl
             {
                 IsOpen = true, IsClosable = false, Severity = InfoBarSeverity.Warning,
                 Title = sac == SmartAppControlState.On ? "Smart App Control is on" : "Smart App Control is in evaluation mode",
-                Message = "Windows may block HelixSR's setup or its DLL in games, because nothing HelixSR ships is signed. If that happens, " +
-                          "Upshift says so and stops; it never works around Smart App Control."
+                Message = "Windows may block HelixSR's setup or its DLLs in games, because HelixSR's own files aren't signed. If that happens, Upshift says so and stops; it never works around Smart App Control."
             });
-
-        panel.Children.Add(Para($"HelixSR is experimental and still in testing: its setup has completed once on a Radeon RX 6600, but it hasn't been run in a game by Upshift's developer. " +
-                                "It's an unofficial project, not affiliated with or endorsed by NVIDIA or AMD. It runs NVIDIA's DLSS network on your Radeon's normal shader cores."));
-        panel.Children.Add(Para("Its source code isn't published, so neither you nor Upshift can verify that it's safe. Nothing HelixSR ships is signed " +
-                                "(its DLL and its helper program). Upshift only downloads the HelixSR release it has checked and runs the author's own setup, " +
-                                "which it has read; it doesn't change what the setup does."));
-
-        panel.Children.Add(new TextBlock { Text = "What the setup downloads", FontWeight = FontWeights.SemiBold });
+        panel.Children.Add(Para("HelixSR is experimental: an unofficial project, not affiliated with or endorsed by NVIDIA or AMD, tested by its author only on an AMD BC-250. " +
+                                "It runs NVIDIA's DLSS and AMD's FSR 4 networks as ordinary shaders, on cards without the hardware for them."));
+        panel.Children.Add(Para("Its source code isn't published, so neither you nor Upshift can verify that it's safe. Upshift downloads only the HelixSR release it has checked " +
+                                "and runs only its build step (setup\\helixsr_setup.py), which it has read. It doesn't run HelixSR's games step, so the setup changes no game."));
+        panel.Children.Add(new TextBlock { Text = "What it downloads", FontWeight = FontWeights.SemiBold });
         var list = new StackPanel { Spacing = 4 };
-        list.Children.Add(Bullet($"HelixSR {release.Version}, from its GitHub release (checked by SHA-256)."));
         foreach (var d in release.SetupDownloads) list.Children.Add(Bullet($"{d.Name}, from {d.From}."));
         panel.Children.Add(list);
         var license = new RichTextBlock { FontSize = 13 };
@@ -258,29 +230,27 @@ public sealed class HelixSrRowView : UserControl
             link.Inlines.Add(new Run { Text = "read the licence" });
             p.Inlines.Add(link);
         }
-        else p.Inlines.Add(new Run { Text = release.DlssLicenseUrl });
-        p.Inlines.Add(new Run { Text = ". The setup uses it once to build HelixSR's two network files on this PC, then deletes it. Those files hold NVIDIA's network: they stay on this PC, Upshift never copies them anywhere else, and they're never put in a problem report." });
+        p.Inlines.Add(new Run { Text = ". The setup uses it once to build HelixSR's network into HelixSR\\helixsr.dll on this PC, then deletes it. The result holds NVIDIA's network: it stays on this PC and is never put in a problem report." });
         license.Blocks.Add(p);
         panel.Children.Add(license);
-
-        panel.Children.Add(Para("It runs the HelixSR author's setup script and helper program (launch_synth.exe) on this PC, without administrator rights."));
-        panel.Children.Add(Para($"It takes about {release.SetupMinutes} minutes; its last step, compiling the shaders, takes most of that and shows no detail while it works. " +
-                                $"Disk space: about {release.FilesMb} MB in Upshift's data folder (shared by all games), plus about {release.ToolsMb} MB of the setup's tools " +
-                                $"(Python, numpy and the shader compiler) in {HelixSr.ToolsDir}, a folder the setup itself chooses. Remove deletes the first and offers to delete the second. " +
-                                "You can use the rest of Upshift while it runs."));
+        panel.Children.Add(Para($"It takes about {release.SetupMinutes} minutes. Disk space: about {release.FilesMb} MB in Upshift's data folder and about {release.ToolsMb} MB of tools " +
+                                $"(Python, numpy, the shader compiler, the build cache) in {HelixSr.ToolsDir}, the folder HelixSR's setup uses. No administrator rights."));
+        var k = new CheckBox
+        {
+            Content = $"Also build Preset K (about {release.PresetKMinutes} more minutes; sharper, about 2.5× the cost of HLX DLSS)",
+            IsChecked = HelixSrGames.Modes.Any(m => m.Id == HelixSr3.PresetK) && HelixSr3.Installed(AppServices.DataDir) is { PresetK: false },
+            Visibility = HelixSrGames.Modes.Any(m => m.Id == HelixSr3.PresetK) ? Visibility.Visible : Visibility.Collapsed
+        };
+        panel.Children.Add(k);
         if (Uri.TryCreate(release.PageUrl, UriKind.Absolute, out var pageUri))
             panel.Children.Add(new HyperlinkButton { Content = "HelixSR on GitHub", NavigateUri = pageUri, Padding = new Thickness(0) });
-
         var dialog = new ContentDialog
         {
-            Title = "Set up HelixSR (experimental, still in testing)?",
+            Title = $"Set up HelixSR {release.Version} (experimental)?",
             Content = new ScrollViewer { Content = panel, MaxHeight = 520 },
-            PrimaryButtonText = "Accept and set up",
-            CloseButtonText = "Cancel",
-            DefaultButton = ContentDialogButton.Close,
-            XamlRoot = XamlRoot
+            PrimaryButtonText = "Accept and set up", CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Close, XamlRoot = XamlRoot
         };
-        return await dialog.ShowAsync() == ContentDialogResult.Primary;
+        return await dialog.ShowAsync() == ContentDialogResult.Primary ? k.IsChecked == true : null;
     }
 
     // ---------------- remove ----------------
@@ -288,13 +258,14 @@ public sealed class HelixSrRowView : UserControl
     private async Task RemoveAsync()
     {
         if (XamlRoot is null || HelixSrSetupSession.Running) return;
-        var games = HelixSrGames.GamesUsingIt();
-        var tools = new CheckBox { Content = $"Also delete the setup's tools in {HelixSr.ToolsDir} (Python, numpy and the shader compiler)", IsChecked = false };
+        var scaler = HelixSrGames.ScalerGames();
+        var old = HelixSrGames.GamesUsingIt();
+        var games = scaler.Concat(old).Select(g => g.Name).Distinct().ToList();
+        var tools = new CheckBox { Content = $"Also delete the setup's tools in {HelixSr.ToolsDir} (Python, numpy, the shader compiler and its build cache)", IsChecked = false };
         var panel = new StackPanel { Spacing = 10, MaxWidth = 520 };
         panel.Children.Add(Para(games.Count == 0
-            ? $"This deletes HelixSR's shared folder ({HelixSrGames.FilesDir}), with its two network files."
-            : $"{string.Join(", ", games.Select(g => g.Name))} {(games.Count == 1 ? "uses" : "use")} HelixSR. " +
-              "Each goes back to the upscaler it had before; then HelixSR's shared folder is deleted, with its two network files."));
+            ? "This deletes HelixSR's files in Upshift's data folder."
+            : $"{string.Join(", ", games)} {(games.Count == 1 ? "uses" : "use")} HelixSR. Each goes back first (to Upshift's OptiScaler, or the upscaler it had before HelixSR 1.4.3); then HelixSR's files are deleted."));
         if (Directory.Exists(HelixSr.ToolsDir)) panel.Children.Add(tools);
         var dialog = new ContentDialog
         {
@@ -304,18 +275,22 @@ public sealed class HelixSrRowView : UserControl
         if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
 
         var messages = new List<string>();
-        foreach (var game in games)
-            messages.Add(await HelixSrGames.SwitchBackAsync(game, "HelixSR was removed"));
-        if (HelixSrGames.GamesUsingIt() is { Count: > 0 } still)
+        foreach (var game in scaler)
         {
-            // Never delete files a game still points at.
+            var result = await GameUpdates.SwitchBackAsync(game, null);
+            messages.Add(result.Success ? $"{game.Name} is back on Upshift's OptiScaler." : $"{game.Name}: {Helpers.ScreenText.Clean(result.Message)}");
+        }
+        foreach (var game in old) messages.Add(await HelixSrGames.SwitchBackAsync(game, "HelixSR was removed"));
+        if (HelixSrGames.ScalerGames().Concat(HelixSrGames.GamesUsingIt()).Select(g => g.Name).Distinct().ToList() is { Count: > 0 } still)
+        {
             _removeFailed = true;
-            _removeMessage = $"HelixSR wasn't removed: {string.Join(", ", still.Select(g => g.Name))} couldn't be switched back. " + string.Join(" ", messages);
+            _removeMessage = $"HelixSR wasn't removed: {string.Join(", ", still)} couldn't be switched back. " + string.Join(" ", messages);
             HelixSrGames.RaiseNotices(messages);
             Refresh();
             return;
         }
-        var problems = HelixSrSetup.Remove(AppServices.DataDir, tools.IsChecked == true);
+        var problems = HelixSr3Setup.Remove(AppServices.DataDir);
+        problems.AddRange(HelixSrSetup.Remove(AppServices.DataDir, tools.IsChecked == true));
         HelixSrGames.ClearPaused();
         _removeFailed = problems.Count > 0;
         _removeMessage = problems.Count == 0
@@ -328,7 +303,6 @@ public sealed class HelixSrRowView : UserControl
 
     // ---------------- helpers ----------------
 
-    /// <summary>Runs a button's action; anything unexpected is shown on the row instead of closing Upshift.</summary>
     private async Task Guarded(Func<Task> action)
     {
         try { await action(); }
@@ -346,15 +320,15 @@ public sealed class HelixSrRowView : UserControl
         await new ContentDialog { Title = title, Content = Para(text), CloseButtonText = "OK", XamlRoot = XamlRoot }.ShowAsync();
     }
 
-    private static Border Badge(string text) => new()
+    /// <summary>A mode's level: "Expected" plain, the rest outlined.</summary>
+    public static Border LevelBadge(string level) => new()
     {
         CornerRadius = new CornerRadius(4), Padding = new Thickness(6, 1, 6, 2), VerticalAlignment = VerticalAlignment.Center,
         BorderBrush = Res("UpshiftAccentBrush"), BorderThickness = new Thickness(1),
-        Child = new TextBlock { Text = text, FontSize = 11, Foreground = Res("UpshiftAccentBrush") }
+        Child = new TextBlock { Text = level, FontSize = 11, Foreground = Res("UpshiftAccentBrush") }
     };
 
     private static TextBlock Para(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap, FontSize = 13 };
-
     private static TextBlock Bullet(string text) => new() { Text = "•  " + text, TextWrapping = TextWrapping.Wrap, FontSize = 13 };
 
     private static TextBlock Line(string text, bool strong = false) => new()
@@ -364,6 +338,5 @@ public sealed class HelixSrRowView : UserControl
     };
 
     private static TextBlock Subtle(string text) => Helpers.Hints.Note(text);
-
     private static Microsoft.UI.Xaml.Media.Brush Res(string key) => (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources[key];
 }

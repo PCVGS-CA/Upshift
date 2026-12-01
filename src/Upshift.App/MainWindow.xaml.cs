@@ -167,6 +167,44 @@ public sealed partial class MainWindow : Window
         var (background, foreground) = Ui.VendorColors(gpu?.Vendor ?? Core.Models.GpuVendor.Unknown);
         GpuChip.Background = Ui.Brush(background);
         GpuGenText.Foreground = Ui.Brush(foreground);
+        await ShowAmdnrNoteAsync();
+    }
+
+    /// <summary>
+    /// On a Radeon card AMDNR supports: one screen explaining the split (AMDNR for upscaling there; Upshift for Measure, file
+    /// updates, AMD's FSR 4 switch and the Store), on first start and once after an update to a new version (major.minor).
+    /// </summary>
+    private async Task ShowAmdnrNoteAsync()
+    {
+        try
+        {
+            var settings = AppServices.Settings.Current;
+            var version = string.Join('.', AppInfo.Version.Split('-')[0].Split('.').Take(2));
+            if (!AppServices.AmdnrActive || settings.AmdnrNoteShownFor == version) return;
+            for (var i = 0; i < 40 && Content?.XamlRoot is null; i++) await Task.Delay(250);
+            if (Content?.XamlRoot is null) return;
+            var text = new TextBlock
+            {
+                TextWrapping = TextWrapping.Wrap, MaxWidth = 460,
+                Text = "On your Radeon card, AMDNR is the way to upscale: " + Core.Advice.Amdnr.Reason + " Each game's Overview points to AMDNR Launcher.\n\n" +
+                       "Upshift keeps doing the rest on every card: Measure performance, DLSS/FSR/XeSS file updates, AMD's FSR 4 driver switch and the Upscaler Store. " +
+                       "Games that already have Upshift's OptiScaler keep it exactly as it is.\n\n" +
+                       "Prefer Upshift's OptiScaler on this card? Settings > OptiScaler > \"Use OptiScaler on my Radeon instead of AMDNR\"."
+            };
+            var dialog = new ContentDialog
+            {
+                Title = "Upshift and AMDNR", Content = text, XamlRoot = Content.XamlRoot,
+                PrimaryButtonText = "Get AMDNR Launcher", CloseButtonText = "Not now", DefaultButton = ContentDialogButton.Primary
+            };
+            settings.AmdnrNoteShownFor = version;
+            try { AppServices.Settings.Save(settings); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+            {
+                StorePage.RequestedEntry = Core.Advice.Amdnr.EntryId(AppServices.Catalog.Amdnr);
+                ShowPage("store");
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { Services.CrashLog.Write(ex, "AMDNR note"); }
     }
 
     private void Nav_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)

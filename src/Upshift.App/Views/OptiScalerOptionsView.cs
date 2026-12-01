@@ -103,8 +103,12 @@ public sealed partial class OptiScalerOptionsView : UserControl
             Content = new ProgressRing { IsActive = true, Width = 20, Height = 20, HorizontalAlignment = HorizontalAlignment.Left };
             return;
         }
-        var helixOffered = Services.HelixSrGames.OfferedFor(card.Info);
-        var helixDir = (helixOffered || helixInUse) && helixMissing is null ? Services.HelixSrGames.FilesDir : null;
+        // HelixSR 1.4.3's choice stays only for the games already using it; HelixSR 3's modes are their own items below.
+        var helixDir = helixInUse && helixMissing is null ? Services.HelixSrGames.FilesDir : null;
+        var onScaler = HelixSr3.IsScaler(manifest);
+        var helixModes = Services.HelixSrGames.ModesFor(card.Info);
+        var helixSetUp = HelixSr3.Installed(AppServices.DataDir) is not null;
+        var helixMode = onScaler ? HelixSr3.CurrentMode(ini) : null;
 
         // ---- OptiScaler version: Stable or Test build, per game (only while test builds are allowed, or the game is on one) ----
         if (Services.TestBuilds.Allowed || Services.TestBuilds.OnTestBuild(manifest)) body.Children.Add(VersionSection(card, manifest));
@@ -125,9 +129,45 @@ public sealed partial class OptiScalerOptionsView : UserControl
             upscalerBox.Items.Add(Item("store:" + entry.Id, select.Label));
             if (IsChosen(select, ini)) upscalerBox.SelectedItem = upscalerBox.Items[^1];
         }
+        // HelixSR 3's modes for this card, each with its level (HelixSR's own GPU table, from the Store's HelixSR entry).
+        if (helixModes.Count > 0 || onScaler)
+        {
+            if (!helixSetUp && !onScaler)
+                upscalerBox.Items.Add(Item("helixsr:setup", "HelixSR: set it up in the Store first", enabled: false));
+            foreach (var mode in helixModes)
+            {
+                var kMissing = mode.Id == HelixSr3.PresetK && !HelixSr3.HasPresetK(AppServices.DataDir);
+                upscalerBox.Items.Add(Item(HelixSr3.ChoiceId(mode.Id), $"HelixSR · {mode.Label}  [{mode.Level}]" + (kMissing && helixSetUp ? " (not built)" : ""),
+                    enabled: helixSetUp && !kMissing));
+            }
+            if (onScaler)
+                upscalerBox.SelectedItem = upscalerBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == HelixSr3.ChoiceId(helixMode ?? HelixSr3.HlxDlss))
+                                           ?? upscalerBox.SelectedItem;
+        }
         upscalerBox.SelectionChanged += async (_, _) =>
         {
             if (_building || upscalerBox.SelectedItem is not ComboBoxItem { Tag: string id }) return;
+            if (HelixSr3.ModeOfChoice(id) is { } chosenMode)
+            {
+                if (Library is null || AppServices.PretendGpu is not null) { Build(); return; }
+                // HelixSR and FSR 4 use the same slot: a modified FSR 4 file comes out first (Upshift's own FSR 4 goes with the switch).
+                if (!onScaler && fsr4Source is Fsr4Source.File402c or Fsr4Source.File411b)
+                {
+                    await Save(card, OptiScalerOptions.Fsr411bSettings(false),
+                        removeFile: fsr4Source == Fsr4Source.File402c ? communityName : null,
+                        removeOverride: fsr4Source == Fsr4Source.File411b ? manifest.Overrides!.First(o => o.Kind == OptiScalerOptions.Fsr411bKind).Path : null);
+                }
+                var used = await Library.UseHelixSrAsync(card, chosenMode);
+                if (used is { Success: false }) await Notice("HelixSR wasn't set for this game", used.Message);
+                Build();
+                return;
+            }
+            if (onScaler && Library is not null && AppServices.PretendGpu is null)
+            {
+                // Another upscaler: back to Upshift's OptiScaler first (exact), then that upscaler.
+                var back = await Library.SwitchBackAsync(card);
+                if (back is { Success: false }) { await Notice("HelixSR wasn't switched off", back.Message); Build(); return; }
+            }
             if (id.StartsWith("store:"))
             {
                 await Save(card, Values(upscalerProviders.First(p => "store:" + p.Entry.Id == id).Select.Ini));
@@ -153,6 +193,11 @@ public sealed partial class OptiScalerOptionsView : UserControl
         };
         body.Children.Add(WithGuide(upscalerBox, catalog.Guides.Upscaler, upscalers.Select(u => (u.Id, u.Label)), gpu));
 
+        if (helixModes.Count > 0 || onScaler)
+            body.Children.Add(Subtle("HelixSR modes use the same slot as FSR 4: picking one turns FSR 4 off in this game. Levels are from HelixSR's own GPU table." +
+                                     (onScaler ? " This game runs HelixSR Scaler, HelixSR's own OptiScaler; picking another upscaler switches it back to Upshift's OptiScaler first." : "") +
+                                     (helixMode == HelixSr3.HlxDlss && HelixSr3.HasPresetK(AppServices.DataDir)
+                                         ? " Preset K: choose it in the game with Insert > DLSS Upscaler (HelixSR Scaler's ini has no setting for it)." : "")));
         // Which upscaler to choose in the game's own menu (OptiScaler replaces that one), leaving out OptiScaler's own files.
         var (inGamePick, inGameLine) = InGamePick(card, manifest, currentUpscaler == HelixSr.ChoiceId);
         if (currentUpscaler == HelixSr.ChoiceId)
@@ -161,8 +206,7 @@ public sealed partial class OptiScalerOptionsView : UserControl
                                      (inGameLine is null ? "" : " " + inGameLine)));
         else if (inGameLine is not null)
             body.Children.Add(Subtle(inGamePick is null ? inGameLine : $"In the game's menu, choose {inGamePick}. {inGameLine}"));
-        else if (helixOffered && helixMissing is not null)
-            body.Children.Add(Subtle($"{HelixSr.ChoiceLabel} can be added to this list: set HelixSR up first, on the Updates page."));
+
 
         // ---- FSR 4 model (this game only, while FSR 4 is its upscaler) ----
         if (currentUpscaler == "fsr4" || Fsr4Models.IsUpscaler(ini, card.Info.Api)) body.Children.Add(Fsr4ModelSection(card, ini, gpu));
@@ -243,7 +287,7 @@ public sealed partial class OptiScalerOptionsView : UserControl
             more.Children.Add(DlssSection(card, ini, gpu!));
 
         // ---- FSR 4 (INT8) ----
-        if (int8Shown)
+        if (int8Shown && !onScaler)
             more.Children.Add(Fsr4Section(card, gpu!, ini, manifest, communityName, currentUpscaler == HelixSr.ChoiceId));
 
         more.Children.Add(Subtle(inGamePick is null

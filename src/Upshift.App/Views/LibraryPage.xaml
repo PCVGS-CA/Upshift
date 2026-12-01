@@ -385,7 +385,7 @@
                             <FontIcon Glyph="&#xE838;" FontSize="16" />
                         </Button>
                         <Button Content="Install OptiScaler" Click="Install_Click" Padding="14,8"
-                                Visibility="{x:Bind ViewModel.Selected.IsNotInstalledByUs, Mode=OneWay}"
+                                Visibility="{x:Bind ViewModel.Selected.ShowInstallButton, Mode=OneWay}"
                                 IsEnabled="{x:Bind ViewModel.Selected.CanInstall, Mode=OneWay}" AutomationProperties.Name="Install OptiScaler" />
                         <Button Content="{x:Bind ViewModel.Selected.UpdateButtonText, Mode=OneWay}" Click="Update_Click" Padding="14,8"
                                 Visibility="{x:Bind ViewModel.Selected.HasUpdate, Mode=OneWay}" IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}" />
@@ -484,7 +484,7 @@
                         <!-- Upscaler, frame generation and frame cap; the rest goes into More options below -->
                         <views:OptiScalerOptionsView x:Name="OptionsPanel" Card="{x:Bind ViewModel.Selected, Mode=OneWay}" />
                         <TextBlock Visibility="{x:Bind ViewModel.Selected.IsNotInstalledByUs, Mode=OneWay}" TextWrapping="Wrap"
-                                   Foreground="{StaticResource SubtleTextBrush}" Text="Install OptiScaler to choose the upscaler, frame generation and frame cap." />
+                                   Foreground="{StaticResource SubtleTextBrush}" Text="{x:Bind ViewModel.Selected.NotInstalledText, Mode=OneWay}" />
                         <Expander x:Name="MoreOptions" Header="More options" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                                   IsExpanded="False" AutomationProperties.Name="More options">
                             <StackPanel Spacing="16">
@@ -564,7 +564,7 @@
                                                Foreground="{StaticResource SubtleTextBrush}" Text="Nothing yet: OptiScaler isn't installed by Upshift in this game." />
                                     <StackPanel Orientation="Horizontal" Spacing="10">
                                         <Button Content="Install OptiScaler" Style="{StaticResource AccentButtonStyle}" Click="Install_Click"
-                                                Visibility="{x:Bind ViewModel.Selected.IsNotInstalledByUs, Mode=OneWay}"
+                                                Visibility="{x:Bind ViewModel.Selected.ShowInstallButton, Mode=OneWay}"
                                                 IsEnabled="{x:Bind ViewModel.Selected.CanInstall, Mode=OneWay}" />
                                         <Button Content="{x:Bind ViewModel.Selected.UpdateButtonText, Mode=OneWay}" Style="{StaticResource AccentButtonStyle}"
                                                 Click="Update_Click" Visibility="{x:Bind ViewModel.Selected.HasUpdate, Mode=OneWay}"

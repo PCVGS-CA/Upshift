@@ -45,7 +45,7 @@ public static class OptiScalerOptions
     /// <summary>Cards that can run XeSS's DP4a path and XeSS frame generation.</summary>
     public static bool HasDp4a(GpuInfo? gpu) => gpu is not null && gpu.Generation switch
     {
-        "Older NVIDIA" or "Older AMD" or "RDNA 1" or "Radeon integrated" or "Intel integrated" or "Unknown" => false,
+        "Older NVIDIA" or "Older AMD" or "Pascal" or "Vega" or "Polaris" or "RDNA 1" or "Radeon integrated" or "Intel integrated" or "Unknown" => false,
         _ => true
     };
 

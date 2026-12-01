@@ -64,6 +64,7 @@ public static class StoreSetup
         if (NeedsOptiScaler(e))
         {
             if (!active && g.HasOptiScaler) return Blocked("OptiScaler installed by hand: remove it, then use Set up");
+            if (active && HelixSr3.IsScaler(manifest)) return Blocked("On HelixSR Scaler: switch back first");
             if (active && manifest!.Switch is not null) return Blocked("On the DLSS 5 build: switch back first");
             if (!active) steps.Add($"Install OptiScaler {AppServices.OptiScaler.PinnedVersion} (Stable, every file backed up)");
             if (NeedsTestBuild(e) && !TestBuilds.OnTestBuild(manifest))

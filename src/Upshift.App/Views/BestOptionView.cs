@@ -24,6 +24,8 @@ public sealed class BestOptionView : CardPart
     /// <summary>The page's Install OptiScaler (with its usual checks); true = the user insisted where it can't hook anything.</summary>
     public Func<bool, Task>? Install { get; set; }
     public Func<ContentDialog, Task<ContentDialogResult>>? ShowDialog { get; set; }
+    /// <summary>The page's Uninstall (with its usual dialog), for "Remove OptiScaler and use AMDNR".</summary>
+    public Func<Task>? Uninstall { get; set; }
 
     public BestOptionView()
     {
@@ -47,11 +49,18 @@ public sealed class BestOptionView : CardPart
         var adrenalin = AppServices.PretendAmdDriver ?? AppServices.EffectiveDriver.AdrenalinVersion;
         var upgrade = AmdFsr4Upgrade.For(gpu, adrenalin, game, added.ToList()) is Fsr4UpgradeOffer.Offered or Fsr4UpgradeOffer.OfferedTesting;
         var store = StoreService.Store.Entries;
+        var amdnrId = Amdnr.EntryId(AppServices.Catalog.Amdnr);
+        var amdnrEntry = StoreService.Store.Find(amdnrId);
+        // HelixSR modes for this card (its own GPU table, from the Store), in Direct3D 12 games without anti-cheat.
+        var helixModes = game.Api.HasFlag(Core.Models.GraphicsApi.D3D12) && !game.HasAntiCheat
+            ? HelixSr3.ModesFor(gpu, StoreService.Store.Find("helixsr")) : new List<HelixMode>();
         var input = new BestOptionInput(gpu, rows, game.Api, game.Is64Bit, game.HasAntiCheat, card.Suggestions?.NotWorking == true,
             card.IsInstalledByUs, card.UpscalerUpdateFamilies, upgrade, store,
             store.Where(e => StoreGames.Matches(e, game) && StoreCatalog.FitsGpu(e, gpu)).ToList(),
             EngineUnlocks.For(game, AppServices.Catalog.EngineUnlocks),
-            card.ForeignSetup is { } foreign ? ForeignSetups.Names(foreign) : null);
+            card.ForeignSetup is { } foreign ? ForeignSetups.Names(foreign) : null,
+            AppServices.AmdnrActive, amdnrEntry is not null && StoreService.AppInstalled(amdnrEntry) is not null, amdnrId,
+            helixModes, AppServices.HelixSr3SetUp);
         return BestOption.Decide(input);
     }
 
@@ -61,6 +70,7 @@ public sealed class BestOptionView : CardPart
         var result = DecideFor(card);
         var body = new StackPanel { Spacing = 10 };
         if (card.ForeignSetup is { } setups) body.Children.Add(ForeignNotice(setups));
+        else if (AmdnrGameNotice(card) is { } amdnrNote) body.Children.Add(amdnrNote);
         body.Children.Add(Text("Best option for this game", 16, bold: true));
         body.Children.Add(OptionBlock(card, result.Best, best: true));
         if (result.Others.Count > 0)
@@ -85,6 +95,43 @@ public sealed class BestOptionView : CardPart
             BorderBrush = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["HairlineBrush"], BorderThickness = new Thickness(1), Child = body
         };
         AutomationProperties.SetName(this, "Best option for this game");
+    }
+
+    /// <summary>
+    /// A game that already has Upshift's OptiScaler on a Radeon card where AMDNR is now the route: left exactly as it is, with a
+    /// one-time note offering to keep it or remove it and use AMDNR instead.
+    /// </summary>
+    private FrameworkElement? AmdnrGameNotice(GameCardViewModel card)
+    {
+        var settings = AppServices.Settings.Current;
+        if (!AppServices.AmdnrActive || !card.IsInstalledByUs || settings.AmdnrNoteGames.Contains(card.Info.Id)) return null;
+        var bar = new InfoBar
+        {
+            IsOpen = true, IsClosable = false, Severity = InfoBarSeverity.Informational, Title = "This game has OptiScaler from Upshift",
+            Message = "On your Radeon, AMDNR is now the suggested route. OptiScaler stays exactly as it is unless you remove it."
+        };
+        AutomationProperties.SetName(bar, "OptiScaler or AMDNR");
+        var keep = new Button { Content = "Keep" };
+        var remove = new Button { Content = "Remove OptiScaler and use AMDNR" };
+        AutomationProperties.SetName(keep, "Keep OptiScaler in this game");
+        AutomationProperties.SetName(remove, "Remove OptiScaler and use AMDNR");
+        void Answered()
+        {
+            if (!settings.AmdnrNoteGames.Contains(card.Info.Id)) settings.AmdnrNoteGames.Add(card.Info.Id);
+            try { AppServices.Settings.Save(settings); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+        keep.Click += (_, _) => { Answered(); Rebuild(); };
+        remove.Click += async (_, _) =>
+        {
+            if (Uninstall is null) return;
+            await Uninstall();
+            if (card.Info.TargetDir is { } dir && OptiScalerInstaller.ReadManifest(dir) is { Removed: false }) return;   // cancelled or failed
+            Answered();
+            StorePage.RequestedEntry = Amdnr.EntryId(AppServices.Catalog.Amdnr);
+            (App.MainAppWindow as MainWindow)?.ShowPage("store");
+        };
+        bar.Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 0, 0, 8), Children = { keep, remove } };
+        return bar;
     }
 
     /// <summary>"Set up by AMDNR Launcher": the files that show it, and its app to change or remove it. Measure still works.</summary>
@@ -164,6 +211,14 @@ public sealed class BestOptionView : CardPart
                 if (card.IsInstalledByUs) ShowTab?.Invoke("upscaling");
                 else if (Install is not null) await Install(false);
                 return;
+            case "helixsr":
+                ShowTab?.Invoke("upscaling");
+                return;
+        }
+        if (action.StartsWith("open-app:") && StoreService.Store.Find(action[9..]) is { } app)
+        {
+            if (StoreService.OpenApp(app) is null) return;
+            action = "store:" + app.Id;
         }
         if (action.StartsWith("store:"))
         {

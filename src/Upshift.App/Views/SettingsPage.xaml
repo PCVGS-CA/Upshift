@@ -89,6 +89,13 @@
                 <!-- OptiScaler -->
                 <StackPanel x:Name="OptiScalerPanel" Tag="optiscaler" Spacing="6" Visibility="Collapsed">
                     <TextBlock Text="OptiScaler" Style="{StaticResource SubtitleTextBlockStyle}" Margin="0,0,0,6" />
+                    <h:SettingsCard x:Name="RadeonOptiScalerCard" Header="Use OptiScaler on my Radeon instead of AMDNR"
+                                    Description="Off: AMDNR Launcher is the suggestion on Radeon RX 6000–9000."
+                                    Tip="On the Radeon cards AMDNR supports, Upshift suggests AMDNR Launcher and hides its own OptiScaler install, the DLSS 5 build and AMD-NR. Turn this on to bring them back. Games that already have OptiScaler keep it either way."
+                                    Keywords="amdnr radeon amd neural rendering optiscaler">
+                        <ToggleSwitch x:Name="RadeonOptiScalerSwitch" Toggled="RadeonOptiScaler_Toggled" OnContent="On" OffContent="Off"
+                                      AutomationProperties.Name="Use OptiScaler on my Radeon instead of AMDNR" />
+                    </h:SettingsCard>
                     <h:SettingsCard Header="Allow OptiScaler test builds" Description="Daily builds, chosen per game on its Upscaling tab."
                                     Tip="Daily builds from the OptiScaler team (github.com/optiscaler/OptiScaler-nightly). Stable stays the default for every game. Games are never updated while running."
                                     Keywords="nightly v10 test build beta">

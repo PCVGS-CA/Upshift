@@ -29,6 +29,13 @@ public static class StoreService
         }
     }
 
+    /// <summary>
+    /// Entries kept out of sight while AMDNR is the route on this Radeon card: Upshift's DLSS 5 build and its AMD-NR recipe
+    /// (AMDNR Launcher does both). Settings > OptiScaler's "Use OptiScaler on my Radeon instead of AMDNR" brings them back.
+    /// </summary>
+    public static bool HiddenForAmdnr(StoreEntry entry) =>
+        AppServices.AmdnrActive && (entry.Builtin == "dlss5" || entry.Id == "amd-nr");
+
     /// <summary>A game set up by a separate app (AMDNR Launcher, NeuralHub), from its files in the exe folder.</summary>
     public static List<ForeignSetup> ForeignSetupsIn(GameInfo game) => ForeignSetups.Find(game.TargetDir, Store.Entries);
 

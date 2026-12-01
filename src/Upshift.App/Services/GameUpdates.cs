@@ -24,6 +24,12 @@ public static class GameUpdates
     /// <remarks>The argument is the game's id: only that game's card needs rebuilding.</remarks>
     public static event Action<string>? LibraryChanged;
 
+    /// <summary>Every card rebuilds (a setting changed what cards show, e.g. AMDNR as the route on Radeon cards).</summary>
+    public static void RefreshAllCards()
+    {
+        foreach (var game in AppServices.Library.Current) LibraryChanged?.Invoke(game.Id);
+    }
+
     public static bool IsBusy => Gate.CurrentCount == 0;
 
     /// <summary>The game being updated, undone or repaired right now (Play is off for it meanwhile).</summary>
@@ -95,7 +101,7 @@ public static class GameUpdates
         AppServices.Library.Current
             .Where(g => !g.HasAntiCheat && g.TargetDir is not null && Core.Store.ForeignSetups.Find(g.TargetDir).Count == 0)
             .Select(g => (Game: g, Manifest: OptiScalerInstaller.ReadManifest(g.TargetDir!)))
-            .Where(x => x.Manifest is { Removed: false } m && ComponentFor(m.ComponentId).Installable)
+            .Where(x => x.Manifest is { Removed: false } m && !HelixSr3.IsScaler(m) && ComponentFor(m.ComponentId).Installable)
             .Select(x => TargetFor(x.Manifest!.Version, x.Manifest.ComponentId) is { } target
                 ? new GameUpdateCandidate(x.Game, x.Manifest!.Version ?? "unknown", target, x.Manifest.ComponentId) : null)
             .OfType<GameUpdateCandidate>()
@@ -123,6 +129,7 @@ public static class GameUpdates
         {
             if (game.HasAntiCheat) return Fail("Installs are blocked for games with anti-cheat.");
             if (Core.Store.ForeignSetups.Blocker(game.TargetDir) is { } foreign) return Fail(foreign);
+            if (HelixSr3.IsScaler(manifest)) return Fail("This game uses HelixSR Scaler: HelixSR's setup brings its updates. Switch back to update OptiScaler.");
             var component = ComponentFor(manifest.ComponentId);
             var into = to ?? component;   // a test build, or back from one, is an update to another component
             var installed = manifest.Version;
@@ -208,6 +215,50 @@ public static class GameUpdates
                 AddFileAs = userFile is null ? null : Dlss5.NvidiaFileName,
                 KeepOldFiles = fork.Overlay,
                 IniSettings = SwitchSettings(target.Folder, runtime, carried)
+            });
+        });
+
+    /// <summary>
+    /// HelixSR 3 in this game: switches Upshift's OptiScaler to the HelixSR Scaler package built by HelixSR's setup (the same
+    /// switch as the DLSS 5 build: an exact return point, Switch back restores it), with the mode's OptiScaler.ini values. A
+    /// game already on HelixSR Scaler only gets the mode's values. FSR 4 settings of Upshift's OptiScaler don't apply there.
+    /// </summary>
+    public static Task<InstallResult> SwitchToHelixSrAsync(GameInfo game, string mode, IProgress<string>? progress) =>
+        RunAsync(game, progress, async manifest =>
+        {
+            if (game.HasAntiCheat) return Fail("Installs are blocked for games with anti-cheat.");
+            if (Core.Store.ForeignSetups.Blocker(game.TargetDir) is { } foreign) return Fail(foreign);
+            if (AppServices.PretendGpu is not null) return Fail("A pretend graphics card is set in Settings, so nothing is installed. Turn it off first.");
+            if (HelixSr3.Installed(AppServices.DataDir) is not { } helix) return Fail("Set HelixSR up first (Store > HelixSR).");
+            if (mode == HelixSr3.PresetK && !HelixSr3.HasPresetK(AppServices.DataDir))
+                return Fail("Preset K wasn't built by HelixSR's setup. Run the setup again with Preset K ticked (Store > HelixSR).");
+            if (HelixSr3.IsScaler(manifest))
+                return await InstallRunner.RunAsync(new InstallPlan
+                {
+                    Operation = InstallOperation.Configure, GameId = game.Id, GameName = game.Name, TargetDir = game.TargetDir!,
+                    IniSettings = HelixSr3.IniFor(mode)
+                });
+            if (manifest.Switch is not null) return Fail("This game uses a DLSS 5 build. Switch it back first.");
+            if ((await StoreService.TakeOutAsync(game, manifest, progress)).Failed is { } storeFailed) return storeFailed;
+            CachedComponent? old = null;
+            if (manifest.Version is { } installed)
+            {
+                try { old = await AppServices.Components.EnsureAsync(ComponentFor(manifest.ComponentId), installed, progress, CancellationToken.None); }
+                catch (ComponentDownloadException) { }
+            }
+            progress?.Report($"Switching {game.Name} to HelixSR Scaler…");
+            return await InstallRunner.RunAsync(new InstallPlan
+            {
+                Operation = InstallOperation.SwitchBuild,
+                GameId = game.Id,
+                GameName = game.Name,
+                TargetDir = game.TargetDir!,
+                SourceDir = HelixSr3.ScalerDir(AppServices.DataDir),
+                OldSourceDir = old?.Folder,
+                ComponentId = HelixSr3.ScalerComponentId,
+                ComponentName = HelixSr3.ScalerName,
+                Version = helix.Version,
+                IniSettings = HelixSr3.IniFor(mode)
             });
         });
 
@@ -330,6 +381,7 @@ public static class GameUpdates
         {
             if (game.HasAntiCheat) return Fail("Installs are blocked for games with anti-cheat.");
             if (Core.Store.ForeignSetups.Blocker(game.TargetDir) is { } foreign) return Fail(foreign);
+            if (HelixSr3.IsScaler(manifest)) return Fail("Repair isn't available for HelixSR Scaler. Switch back, then pick the HelixSR mode again.");
             if (manifest.Version is not { } version) return Fail("The install record doesn't say which version is installed.");
             var component = ComponentFor(manifest.ComponentId);
             var source = await AppServices.Components.EnsureAsync(component, version, progress, CancellationToken.None);

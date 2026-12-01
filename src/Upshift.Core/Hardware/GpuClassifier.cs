@@ -21,6 +21,7 @@ public static class GpuClassifier
         if (Has(n, @"RTX\s*30\d{2}") || Has(n, @"RTX\s*A\d{4}")) return ("Ampere", false);
         if (Has(n, @"RTX\s*20\d{2}") || Has(n, @"Quadro\s*RTX") || Has(n, @"TITAN\s*RTX")) return ("Turing", false);
         if (Has(n, @"GTX\s*16\d{2}")) return ("Turing GTX", false);
+        if (Has(n, @"GTX\s*10\d{2}") || Has(n, @"TITAN\s*Xp?\b")) return ("Pascal", false);
         return ("Older NVIDIA", false);
     }
 
@@ -30,6 +31,9 @@ public static class GpuClassifier
         if (Has(n, @"RX\s*7\d{3}")) return ("RDNA 3", false);
         if (Has(n, @"RX\s*6\d{3}")) return ("RDNA 2", false);
         if (Has(n, @"RX\s*5\d{3}")) return ("RDNA 1", false);
+        // Discrete GCN cards (HelixSR lists them as "experimental"): Radeon VII / RX Vega, and Polaris (RX 400 / 500).
+        if (Has(n, @"Radeon\s*VII") || Has(n, @"RX\s*Vega") || Has(n, @"Vega\s*(56|64)\b")) return ("Vega", false);
+        if (Has(n, @"RX\s*[45]\d0\b") || Has(n, @"RX\s*5[0-9]{2}\s*XT?\b")) return ("Polaris", false);
 
         // Integrated graphics get their own labels so desktop-card runtimes never match them by accident.
         if (Has(n, @"Radeon\s*(8[4-9]0M|80[4-6]0S)")) return ("RDNA 3.5 integrated", true);

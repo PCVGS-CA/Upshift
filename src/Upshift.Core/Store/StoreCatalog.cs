@@ -176,6 +176,14 @@ public sealed class StoreCatalog
                 p.Add("a game's exe is a plain file name ending in .exe");
         if (e.Type != StoreTypes.App && e.App is not null) p.Add("only app entries have an app");
         if (e.Recommend is not null and not ("nvidia" or "amd" or "intel")) p.Add("recommend names nvidia, amd or intel");
+        if (e.HelixModes is { } helix)
+        {
+            if (e.Builtin != "helixsr") p.Add("only the helixsr entry lists HelixSR modes");
+            foreach (var set in helix)
+                if (set.Vendor is not ("nvidia" or "amd" or "intel") || set.Generations.Count == 0 || set.Modes.Count == 0
+                    || set.Modes.Any(m => !Install.HelixSr3.ModeIds.Contains(m.Key) || string.IsNullOrWhiteSpace(m.Value) || m.Value.Length > 20))
+                    p.Add($"a HelixSR mode set needs a vendor, generations and modes from {string.Join(", ", Install.HelixSr3.ModeIds)} with a short level");
+        }
         if (e.Detect is { } detect)
         {
             if (e.Type != StoreTypes.App) p.Add("only app entries detect games they set up");

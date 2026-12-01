@@ -43,6 +43,9 @@ public sealed partial class SettingsPage : Page
         AutoCheckSwitch.IsOn = AppServices.Settings.Current.AutoCheckUpdates;
         AutoCheckSwitch.Toggled += AutoCheck_Toggled;
         _loadingTestBuilds = true;
+        RadeonOptiScalerSwitch.IsOn = AppServices.Settings.Current.UseOptiScalerOnRadeon;
+        // Only for cards AMDNR supports; on every other card the setting changes nothing.
+        RadeonOptiScalerCard.Visibility = AppServices.AmdnrSupported || AppServices.Settings.Current.UseOptiScalerOnRadeon ? Visibility.Visible : Visibility.Collapsed;
         TestBuildsSwitch.IsOn = AppServices.Settings.Current.OptiScalerTestBuilds;
         TestBuildUpdateBox.SelectedIndex = AppServices.Settings.Current.TestBuildAutoUpdate ? 1 : 0;
         TestBuildUpdateCard.Visibility = TestBuildsSwitch.IsOn ? Visibility.Visible : Visibility.Collapsed;
@@ -832,6 +835,17 @@ public sealed partial class SettingsPage : Page
     }
 
     private bool _loadingTestBuilds;
+
+    /// <summary>"Use OptiScaler on my Radeon instead of AMDNR": brings back OptiScaler's install, the DLSS 5 build and AMD-NR.</summary>
+    private void RadeonOptiScaler_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_loadingTestBuilds) return;
+        var settings = AppServices.Settings.Current;
+        settings.UseOptiScalerOnRadeon = RadeonOptiScalerSwitch.IsOn;
+        AppServices.Settings.Save(settings);
+        AppServices.RaiseEffectiveGpuChanged();   // option panels and the Overview are rebuilt
+        GameUpdates.RefreshAllCards();
+    }
 
     /// <summary>"Allow OptiScaler test builds": a one-time notice the first time; on asks GitHub about the nightlies straight away.</summary>
     private async void TestBuilds_Toggled(object sender, RoutedEventArgs e)

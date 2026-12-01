@@ -91,6 +91,14 @@ public sealed class Dlss5View : UserControl
         var dir = card.Info.TargetDir;
         var manifest = dir is null ? null : OptiScalerInstaller.ReadManifest(dir);
         var installedByUs = manifest is { Removed: false };
+        // Not shown for HelixSR Scaler games, nor on Radeon cards where AMDNR is the route (a game already switched keeps its switch back).
+        if (HelixSr3.IsScaler(manifest) || (AppServices.AmdnrActive && manifest?.Switch is null))
+        {
+            Content = null;
+            Visibility = Visibility.Collapsed;
+            _building = false;
+            return;
+        }
         var iniPath = dir is null ? null : Path.Combine(dir, "OptiScaler.ini");
         var ini = iniPath is not null && File.Exists(iniPath) ? IniFile.Load(iniPath) : null;
         var userFile = AppServices.UserFiles.Get(UserFileKind.DlssNr) is { } f ? Dlss5.CheckFile(f.Path, AppServices.Catalog) : null;

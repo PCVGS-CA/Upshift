@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-01T18:00Z",
+  "updated": "2026-12-02T18:00Z",
   "notes": "The Upscaler Store for Upshift 1.8+ (store.json stays frozen for 1.7.0). Fetched from main like catalog.v2.json, used when newer than the built-in copy. Every entry is checked when loaded (StoreCatalog.Problems); one that breaks a rule is left out. Types: recipe, author-setup (Experimental only), user-supplied, app, driver-feature, link-only (no usable release yet), builtin. Recipe steps: download, extract (\"only\" limits what's unpacked), copy, rename, ini-set, user-file, requires, message. Paths: {GameFolder}, {OptiScalerFolder}, {UpshiftData}\\<entry id>. \"needs\": store:<id>, runtime:<id> (vcredist-x64, dotnet-desktop-<n>, reshade-addon only), driver:<vendor>>=<version>, sdk:<id>, user-file:<name>, game:<dlss-fg|dx12|dx11|vulkan|step:text>, os:<build>, gpu:<vendor>[/<generation>]; \"@gpu:…\" limits a need to some cards. \"verify\": {logs, success, errors[{text, says}]}. \"role\": driver-override / driver-scaling / whole-screen (used by \"Best option for this game\"). \"provides\": [\"upscaler\"|\"framegen\"] with \"select\": {kind: {label, ini[], options[{label, ini[]}]}}. \"games\": [{title, steam, gog, epic, exe}] makes it game-specific. Bump \"updated\" with every change.",
   "entries": [
     {
@@ -82,14 +82,35 @@
       "name": "HelixSR",
       "author": "lonewolf0622",
       "repo": "https://github.com/lonewolf0622/HelixSR",
-      "license": "Freeware, source not published (setup scripts Apache-2.0)",
-      "description": "Runs DLSS's network on AMD cards as an FSR 3.1 replacement in DirectX 12 games.",
+      "license": "HelixSR Freeware License (source not published); HelixSR Scaler GPL-3.0",
+      "description": "NVIDIA's DLSS and AMD's FSR 4 networks on cards without them: GTX, older Radeon, Arc.",
       "gpus": [
         {
           "vendor": "amd",
           "generations": [
             "RDNA 1",
-            "RDNA 2"
+            "RDNA 2",
+            "RDNA 2 integrated",
+            "RDNA 3",
+            "RDNA 3 integrated",
+            "RDNA 3.5 integrated",
+            "RDNA 4",
+            "Vega",
+            "Polaris"
+          ]
+        },
+        {
+          "vendor": "nvidia",
+          "generations": [
+            "Turing GTX",
+            "Pascal"
+          ]
+        },
+        {
+          "vendor": "intel",
+          "generations": [
+            "Alchemist",
+            "Battlemage"
           ]
         }
       ],
@@ -99,7 +120,85 @@
       "status": "Experimental",
       "type": "builtin",
       "builtin": "helixsr",
-      "notes": "Set up once on the Updates page; then chosen per game as the upscaler. Its setup builds the network files on your PC from NVIDIA's DLSS DLL and deletes that DLL again."
+      "notes": "HelixSR 3.4.1 (freeware, source not published). Upshift downloads its release, runs only its build step on this PC (NVIDIA's DLSS file is downloaded from NVIDIA, used once and deleted) and switches a game to HelixSR Scaler, HelixSR's own OptiScaler, when you pick a HelixSR mode. Each mode's level is from HelixSR's own GPU table. HelixSR and FSR 4 use the same slot: only one of them in a game.",
+      "helixModes": [
+        {
+          "vendor": "amd",
+          "generations": [
+            "RDNA 1",
+            "RDNA 2",
+            "RDNA 2 integrated"
+          ],
+          "note": "RDNA 2 uses INT8.",
+          "modes": {
+            "hlx-dlss": "Expected",
+            "preset-k": "Expected",
+            "hlx-fsr4": "Expected",
+            "hlx-fsr4-full": "Expected"
+          }
+        },
+        {
+          "vendor": "amd",
+          "generations": [
+            "RDNA 3",
+            "RDNA 3 integrated",
+            "RDNA 3.5 integrated",
+            "RDNA 4"
+          ],
+          "note": "HLX FSR 4 Full uses INT8.",
+          "modes": {
+            "hlx-dlss": "May work",
+            "preset-k": "May work",
+            "hlx-fsr4": "May work",
+            "hlx-fsr4-full": "Expected"
+          }
+        },
+        {
+          "vendor": "amd",
+          "generations": [
+            "Vega",
+            "Polaris"
+          ],
+          "modes": {
+            "hlx-dlss": "Experimental",
+            "hlx-fsr4": "Experimental"
+          }
+        },
+        {
+          "vendor": "nvidia",
+          "generations": [
+            "Turing GTX"
+          ],
+          "modes": {
+            "hlx-dlss": "Expected",
+            "preset-k": "Expected",
+            "hlx-fsr4": "Expected"
+          }
+        },
+        {
+          "vendor": "nvidia",
+          "generations": [
+            "Pascal"
+          ],
+          "note": "Runs HelixSR's 32-bit path.",
+          "modes": {
+            "hlx-dlss": "Expected",
+            "hlx-fsr4": "Expected"
+          }
+        },
+        {
+          "vendor": "intel",
+          "generations": [
+            "Alchemist",
+            "Battlemage"
+          ],
+          "modes": {
+            "hlx-dlss": "Should work",
+            "preset-k": "Should work",
+            "hlx-fsr4": "Should work"
+          }
+        }
+      ]
     },
     {
       "id": "amd-fsr4-upgrade",

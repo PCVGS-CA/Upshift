@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-11-16T18:00Z",
+  "updated": "2026-12-02T18:00Z",
   "notes": "Upshift's built-in catalog. Upshift will later download a newer version of this file from its GitHub repo, so new forks and GPU support can be added without releasing a new version. The userAgent values below are fallbacks; the app sends Upshift/<its version>.",
   "components": [
     {
@@ -1268,5 +1268,85 @@
       ]
     }
   ],
-  "engineUnlocks": []
+  "engineUnlocks": [],
+  "helixSr3": {
+    "notes": "HelixSR 3.x for Upshift 1.9+ (helixSr above stays at 1.4.3 for older copies and the games set up with it). Read on 2026-12-02 for 3.4.1: helixsr-setup.ps1 downloads Python 3.14.8 (embeddable), numpy 2.5.3 and DXC 1.9.2607 into %LOCALAPPDATA%\\HelixSR (URLs and SHA-256 below are the script's own), then runs setup/helixsr_setup.py, which downloads NVIDIA's DLSS 310.7.0 DLL from NVIDIA's GitHub (SHA-256 checked by the script), builds the network into HelixSR\\helixsr.dll (and Preset K into HelixSR\\k with --preset-k), and deletes NVIDIA's DLL. This release has no setup/fg and no setup/hlxfsr4 builder, so no frame generation is built and HLX FSR 4 comes built (no AMD driver download). The script then runs setup/helixsr_install.py, whose --yes updates games that already have HelixSR: Upshift never runs that step; it downloads the tools itself (same URLs and hashes) and runs helixsr_setup.py with --no-fg --yes. Never change the version without reading the new scripts again and pinning their hashes.",
+    "version": "3.4.1",
+    "pageUrl": "https://github.com/lonewolf0622/HelixSR",
+    "assetUrl": "https://github.com/lonewolf0622/HelixSR/releases/download/v3.4.1/HelixSR-3.4.1.zip",
+    "assetSize": 294792182,
+    "assetSha256": "31ab3fcee0aa385712c123c6717dc579c60aeaeff40f705dbe91753f96ac46da",
+    "zipFolder": "HelixSR-3.4.1",
+    "fileSha256": {
+      "setup/helixsr_setup.py": "34ebe4fbf9045ae269698c509fb2f5175280e7d20a2dd50f585f7579b5a8a3a1",
+      "setup/lib/model/launch_synth.exe": "9bc5bc7855200f38d74944ec467110c34befdbb03113ee835b68aeb263f4fbab",
+      "HelixSR/helixsr.dll": "6db3303a6272f9acf4cc13f0e8edc3a3a5bcdcc546f58fe0578b66670df4605c",
+      "setup/preset-k/helixsr.dll": "4c5cc4472089dfa864a6fb3d1d0e62f997c1f53ca8ca2ff2ad72ab925f69618d",
+      "helixsr-scaler/OptiScaler.dll": "af976f52ceb60e90d8bb099267d734169b398511f5007144419179890f86f8f3",
+      "helixsr-setup.ps1": "5df3ebacff6f4b790a46d092399960343c55c1d6a057e5505afc63ece30610b8"
+    },
+    "tools": [
+      {
+        "id": "python",
+        "url": "https://www.python.org/ftp/python/3.14.8/python-3.14.8-embed-amd64.zip",
+        "sha256": "a93abe456ab01bd96d7a085b3cdb6566b3063f4241360d114142fbdb07f0a310"
+      },
+      {
+        "id": "numpy",
+        "url": "https://files.pythonhosted.org/packages/a4/73/d2c08231e4fde7e415501fd02c715d96e98599b2d8384445933944152984/numpy-2.5.3-cp314-cp314-win_amd64.whl",
+        "sha256": "2c25dfa72943e4336ddb6b0ee4277b47a0c85bede0807530ec68103bf58e2c10"
+      },
+      {
+        "id": "dxc",
+        "url": "https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.9.2607/dxc_2026_07_29.zip",
+        "sha256": "a1dfb116ba3eeae6a1582291b53a8e7bf65ad760676bd3194685c8f7367cd241"
+      }
+    ],
+    "setupDownloads": [
+      {
+        "name": "HelixSR 3.4.1 (295 MB)",
+        "from": "HelixSR's GitHub release",
+        "url": "https://github.com/lonewolf0622/HelixSR/releases/tag/v3.4.1"
+      },
+      {
+        "name": "Python 3.14.8 (embeddable package)",
+        "from": "python.org",
+        "url": "https://www.python.org/ftp/python/3.14.8/python-3.14.8-embed-amd64.zip"
+      },
+      {
+        "name": "numpy 2.5.3",
+        "from": "PyPI (files.pythonhosted.org)",
+        "url": "https://files.pythonhosted.org/packages/a4/73/d2c08231e4fde7e415501fd02c715d96e98599b2d8384445933944152984/numpy-2.5.3-cp314-cp314-win_amd64.whl"
+      },
+      {
+        "name": "Microsoft's DirectX Shader Compiler 1.9.2607",
+        "from": "Microsoft's GitHub",
+        "url": "https://github.com/microsoft/DirectXShaderCompiler/releases/tag/v1.9.2607"
+      },
+      {
+        "name": "NVIDIA's DLSS 310.7.0 file (nvngx_dlss.dll), used once and deleted",
+        "from": "NVIDIA's GitHub",
+        "url": "https://github.com/NVIDIA/DLSS/tree/v310.7.0"
+      }
+    ],
+    "dlssLicenseUrl": "https://github.com/NVIDIA/DLSS/blob/v310.7.0/LICENSE.txt",
+    "setupMinutes": 10,
+    "presetKMinutes": 20,
+    "filesMb": 300,
+    "toolsMb": 150
+  },
+  "amdnr": {
+    "notes": "Cards AMDNR supports (its README: AMD Radeon RX 9000, 7000 and 6000; desktop cards). On them Upshift suggests AMDNR Launcher and hides its own OptiScaler install, DLSS 5 build and AMD-NR (Settings > OptiScaler brings them back). Integrated graphics (680M/780M, Ryzen Z1) and older Radeon cards keep Upshift's OptiScaler path. Edit this list when AMDNR's changes.",
+    "storeEntry": "amdnr-launcher",
+    "gpus": [
+      {
+        "vendor": "amd",
+        "generations": [
+          "RDNA 4",
+          "RDNA 3",
+          "RDNA 2"
+        ]
+      }
+    ]
+  }
 }

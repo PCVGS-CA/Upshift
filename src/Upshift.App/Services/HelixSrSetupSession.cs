@@ -27,13 +27,13 @@ public static class HelixSrSetupSession
 
     private static HttpClient CreateHttp()
     {
-        var http = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
+        var http = new HttpClient { Timeout = TimeSpan.FromMinutes(30) };
         http.DefaultRequestHeaders.UserAgent.ParseAdd(AppInfo.UserAgent);
         return http;
     }
 
     /// <summary>Starts the setup (after the notice was accepted). Returns false when one is already running.</summary>
-    public static bool Start(Core.Catalog.HelixSrRelease release)
+    public static bool Start(Core.Catalog.HelixSr3Release release, bool presetK)
     {
         if (Running) return false;
         _ui = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
@@ -44,13 +44,13 @@ public static class HelixSrSetupSession
         Fraction = 0;
         LastResult = null;
         Raise();
-        _ = RunAsync(release, _cancel.Token);
+        _ = RunAsync(release, presetK, _cancel.Token);
         return true;
     }
 
     public static void Cancel() => _cancel?.Cancel();
 
-    private static async Task RunAsync(Core.Catalog.HelixSrRelease release, CancellationToken ct)
+    private static async Task RunAsync(Core.Catalog.HelixSr3Release release, bool presetK, CancellationToken ct)
     {
         HelixSrSetupResult result;
         try
@@ -61,7 +61,7 @@ public static class HelixSrSetupSession
                 Fraction = p.Fraction;
                 Raise();
             });
-            result = await Task.Run(() => HelixSrSetup.RunAsync(release, AppServices.DataDir, Http, progress, ct));
+            result = await Task.Run(() => HelixSr3Setup.RunAsync(release, AppServices.DataDir, Http, presetK, progress, ct));
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

@@ -68,7 +68,7 @@ public static class ProblemReports
             game.AppendLine(TestBuilds.OnTestBuild(manifest)
                 ? $"OptiScaler: {TestBuilds.Text(manifest.Version, dir, manifest.ProxyName)} ({manifest.Version}), channel: test build, loading file {manifest.ProxyName}, in {dir}"
                 : $"OptiScaler: {GameUpdates.ComponentFor(manifest.ComponentId).Name} {manifest.Version}, channel: "
-                  + (manifest.Switch is not null ? "DLSS 5 build" : manifest.Version == TestBuilds.StableVersion ? "Stable" : "other release")
+                  + (HelixSr3.IsScaler(manifest) ? "HelixSR Scaler" : manifest.Switch is not null ? "DLSS 5 build" : manifest.Version == TestBuilds.StableVersion ? "Stable" : "other release")
                   + $", loading file {manifest.ProxyName}, in {dir}");
             if (card.HasFsr4Text) game.AppendLine(card.Fsr4Text);
             if (card.HasLoadStatus) game.AppendLine(card.LoadStatusText + (card.HasLoadStatusDetail ? " " + card.LoadStatusDetail : ""));

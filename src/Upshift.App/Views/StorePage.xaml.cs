@@ -63,6 +63,7 @@ public sealed partial class StorePage : Page
         var games = AppServices.Library.Current;
         return store.Entries.Where(e =>
             (e.Games is not { Count: > 0 } || games.Any(g => StoreGames.Matches(e, g)))
+            && !StoreService.HiddenForAmdnr(e)
             && (FitsSwitch?.IsOn != true || StoreService.WorksOnThisPc(e))
             && (status.Length == 0 || e.Status == status)
             && (type.Length == 0 || e.Type == type)

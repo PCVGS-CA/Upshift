@@ -280,6 +280,10 @@ public sealed partial class LibraryViewModel : ObservableObject
     public Task<InstallResult?> MoveDlss5BuildAsync(GameCardViewModel card, Core.Catalog.NeuralBackend backend) =>
         RunGameUpdateAsync(card, p => GameUpdates.MoveDlss5BuildAsync(card.Info, backend, p));
 
+    /// <summary>A HelixSR mode in this game (switches to HelixSR Scaler first when needed; see GameUpdates.SwitchToHelixSrAsync).</summary>
+    public Task<InstallResult?> UseHelixSrAsync(GameCardViewModel card, string mode) =>
+        RunGameUpdateAsync(card, p => GameUpdates.SwitchToHelixSrAsync(card.Info, mode, p));
+
     public Task<InstallResult?> SwitchBackAsync(GameCardViewModel card) =>
         RunGameUpdateAsync(card, p => GameUpdates.SwitchBackAsync(card.Info, p));
 

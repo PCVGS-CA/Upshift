@@ -13,7 +13,40 @@ namespace Upshift.App.Services;
 /// </summary>
 public static class HelixSrGames
 {
+    /// <summary>HelixSR 1.4.3 (kept for the games set up with it).</summary>
     public static HelixSrRelease? Release => AppServices.Catalog.HelixSr;
+
+    // ---------------- HelixSR 3 ----------------
+
+    /// <summary>The HelixSR 3 release Upshift has checked (catalog "helixSr3").</summary>
+    public static HelixSr3Release? Release3 => AppServices.Catalog.HelixSr3;
+    public static Core.Store.StoreEntry? Entry => StoreService.Store.Find("helixsr");
+
+    /// <summary>This card's HelixSR modes with their levels (the Store's HelixSR entry: HelixSR's own GPU table).</summary>
+    public static List<HelixMode> Modes
+    {
+        get
+        {
+            try { return HelixSr3.ModesFor(AppServices.EffectiveGpu, Entry); }
+            catch (Exception ex) when (ex is not OutOfMemoryException) { return new(); }
+        }
+    }
+
+    public static string? WhyNot => HelixSr3.WhyNot(AppServices.EffectiveGpu, Entry);
+
+    /// <summary>The modes offered in a game: Direct3D 12, no anti-cheat, OptiScaler from Upshift (checked by the caller).</summary>
+    public static List<HelixMode> ModesFor(GameInfo game) =>
+        game.Api.HasFlag(GraphicsApi.D3D12) && !game.HasAntiCheat ? Modes : new();
+
+    /// <summary>Games switched to HelixSR Scaler.</summary>
+    public static List<GameInfo> ScalerGames()
+    {
+        try
+        {
+            return AppServices.Library.Current.Where(g => g.TargetDir is { } dir && HelixSr3.IsScaler(OptiScalerInstaller.ReadManifest(dir))).ToList();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { return new(); }
+    }
 
     /// <summary>Messages about games switched back from HelixSR, for the Library's notice (raised on the UI thread).</summary>
     public static event Action<IReadOnlyList<string>>? Notices;

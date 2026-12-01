@@ -114,6 +114,19 @@ public static class AppServices
     /// <summary>The card the DLSS 5 screens describe: the pretend one when set, otherwise this PC's.</summary>
     public static GpuInfo? EffectiveGpu => PretendGpu ?? Gpu;
 
+    /// <summary>
+    /// AMDNR is the upscaling route on this card (a Radeon card AMDNR supports, and "Use OptiScaler on my Radeon instead of AMDNR"
+    /// is off): Upshift suggests AMDNR Launcher and hides its own OptiScaler install, DLSS 5 build and AMD-NR. Games that already
+    /// have Upshift's OptiScaler keep it as it is.
+    /// </summary>
+    public static bool AmdnrActive => Core.Advice.Amdnr.Active(EffectiveGpu, Catalog.Amdnr, Settings.Current.UseOptiScalerOnRadeon);
+
+    /// <summary>The card is one AMDNR supports (whatever the setting).</summary>
+    public static bool AmdnrSupported => Core.Advice.Amdnr.Supported(EffectiveGpu, Catalog.Amdnr);
+
+    /// <summary>HelixSR 3 is set up: then OptiScaler and HelixSR stay available on AMDNR cards, for the games the user picks.</summary>
+    public static bool HelixSr3SetUp => Core.Install.HelixSr3.Installed(DataDir) is not null;
+
     /// <summary>Raised when the card the DLSS 5 screens describe changes (detected, or a pretend one set), so they redraw.</summary>
     public static event Action? EffectiveGpuChanged;
 

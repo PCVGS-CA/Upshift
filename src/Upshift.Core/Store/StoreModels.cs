@@ -67,6 +67,8 @@ public sealed class StoreEntry
     public string? Recommend { get; set; }
     /// <summary>Separate apps that set games up themselves: the files they leave in a game's exe folder, so Upshift can tell.</summary>
     public StoreDetect? Detect { get; set; }
+    /// <summary>builtin helixsr: per card family, each HelixSR mode it gets and how sure that is (HelixSR's own GPU table).</summary>
+    public List<HelixModeSet>? HelixModes { get; set; }
 
     /// <summary>Goes into games ("Add to a game").</summary>
     [JsonIgnore] public bool Installable => Type is StoreTypes.Recipe or StoreTypes.AuthorSetup or StoreTypes.UserSupplied;
@@ -172,6 +174,15 @@ public sealed class AppSpec
     /// it only when the user presses "Run setup" (never elevated by Upshift). Once Windows lists the program, "Open" starts it.
     /// </summary>
     public AppInstalls? Installs { get; set; }
+}
+
+/// <summary>One card family's HelixSR modes: mode id (hlx-dlss, preset-k, hlx-fsr4, hlx-fsr4-full) → level ("Expected", "May work"…).</summary>
+public sealed class HelixModeSet
+{
+    public string Vendor { get; set; } = "";
+    public List<string> Generations { get; set; } = new();
+    public Dictionary<string, string> Modes { get; set; } = new();
+    public string? Note { get; set; }
 }
 
 /// <summary>An app installed by its own setup: how Upshift finds it afterwards (Windows' list of installed programs).</summary>

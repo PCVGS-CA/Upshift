@@ -2,12 +2,13 @@ using System.Globalization;
 using Upshift.Core.Catalog;
 using Upshift.Core.Detection;
 using Upshift.Core.Hardware;
+using Upshift.Core.Install;
 using Upshift.Core.Models;
 using Upshift.Core.Store;
 
 namespace Upshift.Core.Advice;
 
-public enum OptionKind { GameOwn, UpdateFiles, DriverOverride, OptiScaler, GameMod, EngineUnlock, WholeScreen, DriverScaling }
+public enum OptionKind { Amdnr, GameOwn, UpdateFiles, DriverOverride, OptiScaler, HelixSr, GameMod, EngineUnlock, WholeScreen, DriverScaling }
 
 /// <summary>A button on an option: what it says, and what it does (the page decides how: "update-files", "optiscaler", "store:&lt;id&gt;", "unlock:&lt;id&gt;").</summary>
 public sealed record OptionAction(string Label, string Action);
@@ -29,7 +30,12 @@ public sealed record BestOptionInput(
     IReadOnlyList<StoreEntry> Store,
     IReadOnlyList<StoreEntry> GameMods,
     IReadOnlyList<EngineUnlock> Unlocks,
-    string? SetUpBy = null);
+    string? SetUpBy = null,
+    bool AmdnrActive = false,
+    bool AmdnrInstalled = false,
+    string AmdnrEntryId = "amdnr-launcher",
+    IReadOnlyList<HelixMode>? HelixModes = null,
+    bool HelixSetUp = false);
 
 public sealed record BestOptionResult(GameOption Best, IReadOnlyList<GameOption> Others, bool OptiScalerCanHook, string? WhyNotOptiScaler);
 
@@ -82,6 +88,14 @@ public static class BestOption
         var gpu = i.Gpu;
         var whyNot = WhyNotOptiScaler(i);
         var hook = Hookable(i.Rows);
+        // AMDNR first on the Radeon cards it supports (unless the user asked for OptiScaler, or another app set the game up).
+        if (i.AmdnrActive && i.SetUpBy is null)
+            options.Add(new GameOption(OptionKind.Amdnr, "AMDNR Launcher", Amdnr.Reason, new[]
+            {
+                i.AmdnrInstalled ? new OptionAction("Open AMDNR Launcher", "open-app:" + i.AmdnrEntryId) : new OptionAction("Get AMDNR Launcher", "store:" + i.AmdnrEntryId)
+            }));
+        var helixModes = i.HelixModes ?? Array.Empty<HelixMode>();
+
         // (a) The game's own upscaler, when this card runs it natively.
         string? native = null;
         if (Rtx(gpu) && Has(i, "DLSS", "Super Resolution")) native = "DLSS";
@@ -102,8 +116,11 @@ public static class BestOption
             options.Add(new GameOption(OptionKind.GameOwn, $"Use the game's own {native}", reason, actions));
         }
 
-        // (b) OptiScaler, where it can hook something.
-        if (whyNot is null)
+        // (b) OptiScaler, where it can hook something. On an AMDNR card only when HelixSR is set up, for the games the user picks.
+        if (whyNot is null && i.AmdnrActive && i.HelixSetUp && helixModes.Count > 0)
+            options.Add(new GameOption(OptionKind.HelixSr, "OptiScaler with HelixSR", $"HelixSR is set up: {ModesText(helixModes)}. For the games you pick; AMDNR stays the suggestion.",
+                new[] { new OptionAction(i.OptiScalerInstalled ? "Choose a HelixSR mode" : "Install OptiScaler", i.OptiScalerInstalled ? "helixsr" : "optiscaler") }));
+        else if (whyNot is null && !i.AmdnrActive)
         {
             var into = gpu?.Vendor switch
             {
@@ -119,6 +136,12 @@ public static class BestOption
             options.Add(new GameOption(OptionKind.OptiScaler, i.OptiScalerInstalled ? "OptiScaler (installed)" : "OptiScaler",
                 reason, new[] { new OptionAction(i.OptiScalerInstalled ? "Open its settings" : "Install OptiScaler", "optiscaler") }));
         }
+        // HelixSR, on the cards its GPU table lists (not needed on RTX): its modes with how sure HelixSR is of each.
+        if (whyNot is null && !i.AmdnrActive && helixModes.Count > 0)
+            options.Add(new GameOption(OptionKind.HelixSr, "HelixSR (experimental)", $"Runs NVIDIA's and AMD's networks on this card: {ModesText(helixModes)}.",
+                new[] { i.HelixSetUp
+                    ? new OptionAction(i.OptiScalerInstalled ? "Choose a HelixSR mode" : "Install OptiScaler", i.OptiScalerInstalled ? "helixsr" : "optiscaler")
+                    : new OptionAction("Set HelixSR up", "store:helixsr") }));
         var otherUpdates = i.FileUpdateFamilies.Where(f => native is null || !f.Equals(native, StringComparison.OrdinalIgnoreCase)).ToList();
         if (otherUpdates.Count > 0 && (whyNot is not null || native is not null))
             options.Add(new GameOption(OptionKind.UpdateFiles, $"Update its {string.Join(" and ", otherUpdates)} files",
@@ -142,6 +165,8 @@ public static class BestOption
         var best = options[0];
         return new BestOptionResult(best, options.Skip(1).ToList(), whyNot is null, whyNot);
     }
+
+    private static string ModesText(IReadOnlyList<HelixMode> modes) => string.Join(", ", modes.Select(m => $"{m.Label} ({m.Level.ToLowerInvariant()})"));
 
     /// <summary>The driver overrides for this card and the game's upscaler (Store entries with role "driver-override").</summary>
     private static IEnumerable<StoreEntry> Overrides(BestOptionInput i, string native) =>

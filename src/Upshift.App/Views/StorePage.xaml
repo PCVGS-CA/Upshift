@@ -13,7 +13,7 @@
         <StackPanel Spacing="4">
             <TextBlock Text="Upscaler Store" FontSize="26" FontWeight="SemiBold" />
             <TextBlock Foreground="{StaticResource SubtleTextBrush}" TextWrapping="Wrap"
-                       Text="Upscalers, forks, test projects and driver features for every graphics card. What Upshift installs comes from the author's own GitHub release, checked, and comes out again exactly." />
+                       Text="Upscalers, forks, test projects and driver features for every graphics card. Best on NVIDIA and Intel. On Radeon, it works alongside AMDNR. What Upshift installs comes from the author's own GitHub release, checked, and comes out again exactly." />
         </StackPanel>
 
         <!-- Filters -->

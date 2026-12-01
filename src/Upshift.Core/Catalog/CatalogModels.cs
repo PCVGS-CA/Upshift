@@ -27,6 +27,10 @@ public sealed class UpscalerCatalog
 
     /// <summary>HelixSR (experimental): the one reviewed release Upshift may download and set up, with its hashes.</summary>
     public HelixSrRelease? HelixSr { get; set; }
+    /// <summary>HelixSR 3.x (1.9+). <see cref="HelixSr"/> stays at 1.4.3 for older copies and the games set up with it.</summary>
+    public HelixSr3Release? HelixSr3 { get; set; }
+    /// <summary>The cards AMDNR supports: on them AMDNR Launcher is the suggested upscaling route (1.9+).</summary>
+    public AmdnrRoute? Amdnr { get; set; }
 
     /// <summary>Capcom RE Engine games and REFramework: the engine's fingerprint and the OptiScaler wiki's lists.</summary>
     public ReEngineCatalog? ReEngine { get; set; }
@@ -450,6 +454,54 @@ public sealed class HelixSrRelease
     public List<string> Generations { get; set; } = new();
     public List<string> UntestedGenerations { get; set; } = new();
     public string? Notes { get; set; }
+}
+
+/// <summary>
+/// HelixSR 3.x: the release zip, the files Upshift runs (pinned by SHA-256), the tools its setup script would download
+/// (the same URLs and SHA-256 as helixsr-setup.ps1), and what the notice lists. Upshift runs only setup/helixsr_setup.py
+/// (the build) and never the games step (helixsr_install.py), so no game is changed by the setup.
+/// </summary>
+public sealed class HelixSr3Release
+{
+    public string Version { get; set; } = "";
+    public string PageUrl { get; set; } = "";
+    public string AssetUrl { get; set; } = "";
+    public long AssetSize { get; set; }
+    public string AssetSha256 { get; set; } = "";
+    public string ZipFolder { get; set; } = "";
+    /// <summary>Files inside ZipFolder that run or are installed, with their SHA-256: nothing runs when one doesn't match.</summary>
+    public Dictionary<string, string> FileSha256 { get; set; } = new();
+    /// <summary>The tools, downloaded into %LOCALAPPDATA%\HelixSR as the author's script does.</summary>
+    public List<HelixSrTool> Tools { get; set; } = new();
+    public List<HelixSrDownload> SetupDownloads { get; set; } = new();
+    public string DlssLicenseUrl { get; set; } = "";
+    public int SetupMinutes { get; set; }
+    public int PresetKMinutes { get; set; }
+    public int FilesMb { get; set; }
+    public int ToolsMb { get; set; }
+    public string? Notes { get; set; }
+}
+
+/// <summary>A tool HelixSR's setup needs: python (embeddable zip), numpy (wheel, unpacked into python) or dxc (bin\x64 of the zip).</summary>
+public sealed class HelixSrTool
+{
+    public string Id { get; set; } = "";
+    public string Url { get; set; } = "";
+    public string Sha256 { get; set; } = "";
+}
+
+/// <summary>AMDNR's supported cards (vendor + generations), and the Store entry of its launcher.</summary>
+public sealed class AmdnrRoute
+{
+    public string StoreEntry { get; set; } = "amdnr-launcher";
+    public List<CatalogGpu> Gpus { get; set; } = new();
+    public string? Notes { get; set; }
+}
+
+public sealed class CatalogGpu
+{
+    public string Vendor { get; set; } = "";
+    public List<string> Generations { get; set; } = new();
 }
 
 public sealed class HelixSrDownload

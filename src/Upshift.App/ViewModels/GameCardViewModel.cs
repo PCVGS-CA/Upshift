@@ -152,7 +152,10 @@ public sealed partial class GameCardViewModel : ObservableObject
         IniPath = info.TargetDir is null ? "" : Path.Combine(info.TargetDir, "OptiScaler.ini");
         // OptiScaler is 64-bit only, so 32-bit games can't use it.
         ForeignSetup = Core.Store.ForeignSetups.Find(info.TargetDir) is { Count: > 0 } foreign ? foreign : null;
-        CanInstall = !info.HasAntiCheat && info.TargetDir is not null && !IsInstalledByUs && info.Is64Bit != false && ForeignSetup is null;
+        // On a Radeon card AMDNR supports, AMDNR is the route: OptiScaler's install is hidden (unless HelixSR is set up, or the
+        // user asked for OptiScaler in Settings). Games that already have Upshift's OptiScaler keep it as it is.
+        HiddenForAmdnr = !IsInstalledByUs && AppServices.AmdnrActive && !AppServices.HelixSr3SetUp;
+        CanInstall = !info.HasAntiCheat && info.TargetDir is not null && !IsInstalledByUs && info.Is64Bit != false && ForeignSetup is null && !HiddenForAmdnr;
         // The key for OptiScaler's in-game menu, shown under Play (the game's own ShortcutKey, else Insert).
         MenuKeyText = IsInstalledByUs && File.Exists(IniPath)
             ? OptiScalerMenuKey.Line(IniFile.Load(IniPath).Get("Menu", "ShortcutKey"), Services.GlobalHotkey.LayoutLanguage(), Services.GlobalHotkey.KeyName) ?? ""
@@ -438,6 +441,14 @@ public sealed partial class GameCardViewModel : ObservableObject
     public string MenuKeyText { get; }
     public bool HasMenuKey => MenuKeyText.Length > 0;
     public bool IsNotInstalledByUs => !IsInstalledByUs;
+    /// <summary>OptiScaler's install is hidden here because AMDNR is the route on this Radeon card.</summary>
+    public bool HiddenForAmdnr { get; }
+    /// <summary>The Install OptiScaler buttons: not installed, and not hidden for AMDNR.</summary>
+    public bool ShowInstallButton => !IsInstalledByUs && !HiddenForAmdnr;
+    /// <summary>The Upscaling tab's line when OptiScaler isn't in the game.</summary>
+    public string NotInstalledText => HiddenForAmdnr
+        ? "On your Radeon, AMDNR is the suggested upscaling route (see Overview). To use Upshift's OptiScaler instead, turn on \"Use OptiScaler on my Radeon instead of AMDNR\" in Settings > OptiScaler."
+        : "Install OptiScaler to choose the upscaler, frame generation and frame cap.";
     public string InstalledText { get; }
 
     /// <summary>The FSR 4 source in use and its file's version, or "" when FSR 4 isn't turned on in Upshift's options.</summary>

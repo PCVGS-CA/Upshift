@@ -87,6 +87,15 @@ public sealed class AppSettings
     /// <summary>Games already told that exclusive fullscreen keeps the overlay from showing (said once per game).</summary>
     public List<string> OverlayNoticeShown { get; set; } = new();
 
+    /// <summary>Settings > OptiScaler > "Use OptiScaler on my Radeon instead of AMDNR" (off: AMDNR is the route on the cards it supports).</summary>
+    public bool UseOptiScalerOnRadeon { get; set; }
+
+    /// <summary>The app version whose "AMDNR on Radeon" note was shown (shown on first start and once after an update).</summary>
+    public string? AmdnrNoteShownFor { get; set; }
+
+    /// <summary>Games with Upshift's OptiScaler whose "use AMDNR instead?" note was answered (Keep, or removed).</summary>
+    public List<string> AmdnrNoteGames { get; set; } = new();
+
     /// <summary>Settings > Experimental > "ANR frame generation (beta)": off by default.</summary>
     public bool AnrEnabled { get; set; }
 

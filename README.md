@@ -4,6 +4,11 @@ Upshift finds the games on your PC, shows which upscalers each one ships with (D
 what suits your graphics card, and installs the official [OptiScaler](https://github.com/optiscaler/OptiScaler)
 release into a game: with a backup of every file it touches, a record of every change, and an exact uninstall.
 
+**Best on NVIDIA and Intel. On Radeon, it works alongside AMDNR.** On the Radeon RX 6000–9000 cards that
+[AMDNR](https://github.com/3zwr1/AMD-NR---OptiScaler) supports, Upshift suggests AMDNR Launcher for each game and keeps its
+own OptiScaler out of the way (Settings > OptiScaler brings it back). Measure, DLSS/FSR/XeSS file updates, AMD's FSR 4
+driver switch and the Upscaler Store work on every card.
+
 > **Upshift is a free, unofficial tool. It isn't made by or affiliated with the OptiScaler team, NVIDIA, AMD or
 > Intel.** Everything it installs is downloaded from each project's own GitHub releases; nothing is re-hosted.
 
@@ -73,9 +78,11 @@ outright.
   vendor's digital signature, and "Restore original files" puts the exact originals back.
 - **OptiScaler options** per game: upscaler, frame generation, DLSS model, FSR 4 (OptiScaler's built-in, or a
   4.1.1b or 4.0.2c file you add yourself), a frame cap and an FPS counter, each with a "Which one should I pick?" guide.
-- **HelixSR (experimental)** for Radeon RX 5000 and RX 6000 cards: "DLSS 3.7 via HelixSR" as an upscaler choice in
-  Direct3D 12 games. HelixSR is an unofficial project that runs NVIDIA's DLSS network on AMD cards; Upshift sets it up
-  once, with its author's own setup, after you accept a notice. See [Files Upshift never ships](#files-upshift-never-ships).
+- **HelixSR (experimental)**, for cards without DLSS or FSR 4 hardware (GTX 10/16, Radeon RX 400 to RX 9000, Arc):
+  its modes (HLX DLSS, Preset K, HLX FSR 4, HLX FSR 4 Full) as upscaler choices in Direct3D 12 games, each with how sure
+  HelixSR's own GPU table is for your card. HelixSR is an unofficial project that runs NVIDIA's DLSS and AMD's FSR 4
+  networks as ordinary shaders; Upshift sets it up once, with its author's own build step, after you accept a notice.
+  See [Files Upshift never ships](#files-upshift-never-ships).
 - **Measure performance:** press a key in game (F10 by default) to record 60 seconds with Intel's PresentMon, then
   see the average and low points, compare runs, and get "What to try" (such as a frame cap you can apply). PresentMon
   is downloaded from its GitHub page the first time you measure, and Windows asks for permission only for the
@@ -143,18 +150,20 @@ by Upshift, for licensing reasons or because they're modified versions of a vend
 - **The DLSS 5 file** (`nvngx_dlssnr.dll`) and **the modified FSR 4 files** (4.1.1b, and 4.0.2c's `amdxcffx64.dll`):
   you add them yourself under "Optional files you supply" in Settings. Upshift checks them and copies them into the
   games you choose.
-- **HelixSR (experimental)**, the unofficial project that runs NVIDIA's DLSS network on Radeon RX 5000 and RX 6000
-  cards. Its release contains no NVIDIA files: its setup builds the two network files (`helixsr_weights.bin` and
-  `helixsr_kernels.pak`) on your PC from NVIDIA's own DLSS file. So Upshift, only after you accept a notice:
+- **HelixSR (experimental)**, the unofficial project that runs NVIDIA's DLSS and AMD's FSR 4 networks on cards without
+  them. Its release contains none of NVIDIA's networks: its setup builds them into `HelixSR\helixsr.dll` on your PC from
+  NVIDIA's own DLSS file. So Upshift, only after you accept a notice:
   - downloads the one HelixSR release it has reviewed, from HelixSR's GitHub releases, and checks it and every file
     it will run (the setup scripts, the author's helper program and the DLL) against SHA-256 values pinned in
     `catalog.json`. Nothing runs if one doesn't match, and a newer HelixSR is only offered after its scripts have been
     read again and its hashes pinned;
-  - runs the author's own setup unchanged. It downloads Python (python.org), numpy (PyPI), Microsoft's shader compiler
-    (Microsoft's GitHub) and NVIDIA's DLSS 310.7.0 file (NVIDIA's GitHub, under NVIDIA's licence), builds the network
-    files, and deletes NVIDIA's file;
-  - keeps the result in one shared folder in its data folder. Games point at it through OptiScaler.ini
-    (`Dx12Upscaler`, `FfxDx12Path`, `FfxDx12SRPath`), so no HelixSR file is put in a game folder.
+  - downloads the tools the author's setup script would (Python from python.org, numpy from PyPI, Microsoft's shader
+    compiler from Microsoft's GitHub; the same addresses and SHA-256 values as the script) and runs the author's build step
+    (`setup/helixsr_setup.py`) unchanged. It downloads NVIDIA's DLSS 310.7.0 file (NVIDIA's GitHub, under NVIDIA's
+    licence), builds the network, and deletes NVIDIA's file. The script's games step isn't run, so the setup changes no game;
+  - keeps a game package in its data folder: HelixSR Scaler (HelixSR's own OptiScaler, GPL-3.0) without NVIDIA's
+    Streamline files, plus the built HelixSR folder. Picking a HelixSR mode switches that game from Upshift's OptiScaler
+    to this package, with an exact way back (Switch back). Games set up with HelixSR 1.4.3 keep working as they were.
 
   HelixSR, its network files and NVIDIA's files are never in Upshift's installer, never copied anywhere else, and never
   put in a problem report. HelixSR's source code isn't published, so it can't be verified as safe, and nothing it ships
