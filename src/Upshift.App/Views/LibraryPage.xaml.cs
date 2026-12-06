@@ -28,6 +28,7 @@ public sealed partial class LibraryPage : Page
         BestPanel.Install = insisted => InstallAsync(insisted);
         BestPanel.ShowDialog = ShowDialogAsync;
         BestPanel.Uninstall = UninstallAsync;
+        StoreInGameView.ShowGameTab = tag => ShowTab(tag);
         OptionsPanel.UpdateDlss = UpdateDlssAsync;
         Dlss5Panel.Library = ViewModel;
         Dlss5Panel.ShowDialog = ShowDialogAsync;

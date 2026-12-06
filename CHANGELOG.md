@@ -2,6 +2,15 @@
 
 All notable changes to Upshift. Each release's section becomes its GitHub release notes, so the heading must be `## [x.y.z]` with the same version as `Directory.Build.props` (a date after it is fine).
 
+## [1.9.0]
+
+DLSS Frame Generation for RTX 30 and RTX 20 cards, from the Upscaler Store.
+
+### New
+
+- dlssg_for_sm86 (by sdli1995) in the Upscaler Store: DLSS Frame Generation (2X–4X) on RTX 30 (tested) and RTX 20 (experimental) cards in DirectX 12 games, added to a game in one click from its official GitHub release. It loads as version.dll, or the next free name when the game already has one. Its frame generation preset, optimized kernels and INT8 super resolution can be set on the game's page. Not in games that have Upshift's OptiScaler.
+- Store add-ons whose author's release is gone say "No longer available from its author"; games that have them keep working.
+
 ## [1.8.1] - 2026-12-02
 
 AMDNR on Radeon, and HelixSR 3.4.1 for more cards.

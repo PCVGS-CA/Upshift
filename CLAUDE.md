@@ -1412,6 +1412,25 @@ errors and no warnings.
     throwaway data (RX 9070 XT: start note, Overview AMDNR first, Install with HelixSR set up, the four modes with levels, HLX DLSS switch
     written, XeSS switched back). Not tested: HelixSR in a real game, the Keep/Remove note's Remove, a real Radeon RX 6000/7000, GTX/Arc.
 
+- **1.9.0-test.1 (2026-12-05), not released: dlssg_for_sm86.** Package in `releases\1.9.0-test.1`.
+  - **Named exception (user's decision, 2026-12-05):** Upshift may download dlssg_for_sm86's official release zip from
+    github.com/sdli1995/dlssg_for_sm86 although it bundles NVIDIA runtime DLLs, and copy them into games unchanged; never hosted,
+    re-shared or modified. Fixed in code: `StoreCatalog.NvidiaBundleAllowed` (id `dlssg-for-sm86` + that repo) turns off
+    `SkipNeverDownloaded` for its download and PutFile's NVIDIA checks; another entry or repo with the same recipe is still refused.
+  - store.v2.json entry `dlssg-for-sm86` (30 entries, `updated` 2026-12-05T18:00Z): newest `dlssg-release-*-x64.zip` (requireDigest),
+    extract only version.dll / alternatives/ / dlssg_sm86.ini / dlssg_sm86/, new recipe step `proxy` (first free name of version,
+    alternatives\winmm, dbghelp, dinput8, dxgi, d3d12; `StoreInstalled.Proxy`), ini copy with keep (update merges the user's values
+    into the new ini for keys it still has), folder copy, message. gpus with new `level` (Ampere Tested, Turing Experimental), DX12,
+    Beta, provides framegen (no select needed with `game:no-optiscaler`), needs driver:nvidia>=580.88. Licence per its LICENSE.md:
+    MIT for its own code (the user said GPL-3.0). OptiScaler's Preview refuses while it's in a game; Store says "Remove OptiScaler
+    first, or use OptiScaler's frame generation".
+  - Game page (`StoreInGameView.Sm86Settings`, `Core/Store/Sm86.cs`): [DLSSG] Preset A/B/C, [DLSSG] Optimized 0–3, [SuperResolution]
+    Mode Off/Auto-INT8, written straight to the game's dlssg_sm86.ini; "Loads as …"; Measure link (`StoreInGameView.ShowGameTab`).
+  - Gone releases: `StoreService.CheckOneAsync` (GitHub "Not found.", or no release with the asset) → `AppSettings.StoreGone`; checks
+    skip it; Store detail InfoBar "No longer available from its author".
+  - Tested: harness t12 22/22 (real 0.4.3-bugfix download), t10 29/29, t11 54/54, the Store detail in the app. Not tested: an RTX
+    30/20 game, the gone path against GitHub, the game-page settings in the app.
+
 ## Next
 
 1. **DLSS 5 follow-ups:**

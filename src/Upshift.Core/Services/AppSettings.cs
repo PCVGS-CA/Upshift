@@ -107,6 +107,9 @@ public sealed class AppSettings
 
     public DateTime? StoreLastCheckUtc { get; set; }
 
+    /// <summary>Store entries whose author's repository or release is gone: no more update checks; installed games keep working.</summary>
+    public List<string> StoreGone { get; set; } = new();
+
     /// <summary>"gameId|entryId" for add-ons taken back a version: updates leave them alone until "Use the newest".</summary>
     public List<string> StoreHeld { get; set; } = new();
 

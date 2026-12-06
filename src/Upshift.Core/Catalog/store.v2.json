@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-02T18:00Z",
+  "updated": "2026-12-05T18:00Z",
   "notes": "The Upscaler Store for Upshift 1.8+ (store.json stays frozen for 1.7.0). Fetched from main like catalog.v2.json, used when newer than the built-in copy. Every entry is checked when loaded (StoreCatalog.Problems); one that breaks a rule is left out. Types: recipe, author-setup (Experimental only), user-supplied, app, driver-feature, link-only (no usable release yet), builtin. Recipe steps: download, extract (\"only\" limits what's unpacked), copy, rename, ini-set, user-file, requires, message. Paths: {GameFolder}, {OptiScalerFolder}, {UpshiftData}\\<entry id>. \"needs\": store:<id>, runtime:<id> (vcredist-x64, dotnet-desktop-<n>, reshade-addon only), driver:<vendor>>=<version>, sdk:<id>, user-file:<name>, game:<dlss-fg|dx12|dx11|vulkan|step:text>, os:<build>, gpu:<vendor>[/<generation>]; \"@gpu:…\" limits a need to some cards. \"verify\": {logs, success, errors[{text, says}]}. \"role\": driver-override / driver-scaling / whole-screen (used by \"Best option for this game\"). \"provides\": [\"upscaler\"|\"framegen\"] with \"select\": {kind: {label, ini[], options[{label, ini[]}]}}. \"games\": [{title, steam, gog, epic, exe}] makes it game-specific. Bump \"updated\" with every change.",
   "entries": [
     {
@@ -333,6 +333,93 @@
           ]
         }
       }
+    },
+    {
+      "id": "dlssg-for-sm86",
+      "name": "dlssg_for_sm86",
+      "author": "sdli1995",
+      "repo": "https://github.com/sdli1995/dlssg_for_sm86",
+      "license": "MIT (its own code); bundles NVIDIA's DLSS runtime DLLs, not covered by it",
+      "description": "DLSS Frame Generation (2X–4X) on RTX 30 and RTX 20 cards in DirectX 12 games.",
+      "gpus": [
+        {
+          "vendor": "nvidia",
+          "generations": [
+            "Ampere"
+          ],
+          "level": "Tested"
+        },
+        {
+          "vendor": "nvidia",
+          "generations": [
+            "Turing"
+          ],
+          "level": "Experimental"
+        }
+      ],
+      "apis": [
+        "DX12"
+      ],
+      "status": "Beta",
+      "type": "recipe",
+      "notes": "Upshift downloads its official release from GitHub (checked against GitHub's SHA-256), with the NVIDIA runtime DLLs it bundles, unchanged (a named exception: Upshift never hosts, re-shares or modifies them). It needs Windows' hardware-accelerated GPU scheduling and NVIDIA driver R580 or newer. Not with Upshift's OptiScaler in the same game.",
+      "provides": [
+        "framegen"
+      ],
+      "needs": [
+        "game:dx12",
+        "game:no-optiscaler",
+        "driver:nvidia>=580.88",
+        "game:step:Turn on DLSS Frame Generation in the game's menu."
+      ],
+      "recipe": [
+        {
+          "type": "download",
+          "id": "dl",
+          "asset": "^dlssg-release-[\\d.]+(-[A-Za-z0-9]+)?-x64\\.zip$",
+          "tag": "latest"
+        },
+        {
+          "type": "extract",
+          "from": "dl",
+          "only": [
+            "version.dll",
+            "alternatives/",
+            "dlssg_sm86.ini",
+            "dlssg_sm86/"
+          ]
+        },
+        {
+          "type": "proxy",
+          "from": "dl:",
+          "to": "{GameFolder}",
+          "candidates": [
+            "version.dll",
+            "alternatives/winmm.dll",
+            "alternatives/dbghelp.dll",
+            "alternatives/dinput8.dll",
+            "alternatives/dxgi.dll",
+            "alternatives/d3d12.dll"
+          ]
+        },
+        {
+          "type": "copy",
+          "from": "dl:dlssg_sm86.ini",
+          "to": "{GameFolder}\\dlssg_sm86.ini",
+          "keep": [
+            "dlssg_sm86.ini"
+          ]
+        },
+        {
+          "type": "copy",
+          "from": "dl:dlssg_sm86",
+          "to": "{GameFolder}\\dlssg_sm86"
+        },
+        {
+          "type": "message",
+          "text": "Turn on DLSS Frame Generation in the game's menu. Measure (Performance tab) compares it with FSR or XeSS frame generation."
+        }
+      ]
     },
     {
       "id": "amd-nr",

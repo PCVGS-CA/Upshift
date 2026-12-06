@@ -86,7 +86,7 @@ public static class StoreService
         {
             Id = $"store-{entry.Id}-{downloadId}", Name = entry.Name, Kind = "store", Repo = RepoOf(entry), AssetPattern = asset, RequireDigest = true,
             PinnedVersion = step?.Sha256 is not null ? step.Tag : null, PinnedSha256 = step?.Sha256,
-            KeepPaths = extract?.Only, SkipNeverDownloaded = true
+            KeepPaths = extract?.Only, SkipNeverDownloaded = !StoreCatalog.NvidiaBundleAllowed(entry)
         };
     }
 
@@ -401,6 +401,29 @@ public static class StoreService
 
     public static ReleaseInfo? NewestKnown(string entryId) => NewestSeen.GetValueOrDefault(entryId);
 
+    /// <summary>
+    /// The author's repository or release is gone (GitHub says "not found", or no release has the asset any more): games that
+    /// have it keep working, the Store says "No longer available from its author", and update checks skip it from then on.
+    /// </summary>
+    public static bool Gone(StoreEntry entry) => AppServices.Settings.Current.StoreGone.Contains(entry.Id);
+
+    private static async Task<ReleaseInfo?> CheckOneAsync(StoreEntry entry, string asset)
+    {
+        if (Gone(entry)) return null;
+        var list = await AppServices.Components.GitHub.GetReleasesAsync(RepoOf(entry), CancellationToken.None);
+        var component = Component(entry, "x", asset);
+        var missing = list.Problem == "Not found."
+                      || (list.Status != FetchStatus.FromCache && list.Problem is null && !list.Releases.Any(r => ComponentStore.PickAsset(component, r) is not null));
+        if (missing)
+        {
+            var settings = AppServices.Settings.Current;
+            if (!settings.StoreGone.Contains(entry.Id)) settings.StoreGone.Add(entry.Id);
+            try { AppServices.Settings.Save(settings); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            return null;
+        }
+        return await NewestAsync(entry, asset, fromCache: true);
+    }
+
     public static void Start()
     {
         _ = Store;   // loaded now, so the install checks know which games other apps set up
@@ -436,7 +459,7 @@ public static class StoreService
         if (ids.Count == 0 && apps.Count == 0) return;
         foreach (var id in ids)
             if (Store.Find(id) is { Type: StoreTypes.Recipe } entry && Downloads(entry).ToList() is { Count: 1 } list && list[0].Tag == "latest"
-                && await NewestAsync(entry, list[0].Asset) is { } newest)
+                && await CheckOneAsync(entry, list[0].Asset) is { } newest)
                 NewestSeen[id] = newest;
         foreach (var app in apps)
             if (await NewestAsync(app, app.App!.Asset!) is { } newest) NewestSeen[app.Id] = newest;

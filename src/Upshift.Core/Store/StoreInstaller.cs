@@ -26,6 +26,8 @@ public sealed class StoreInstalled
     public List<string> Folders { get; set; } = new();
     public List<StoreIniRecord> Inis { get; set; } = new();
     public string? Message { get; set; }
+    /// <summary>A proxy step's loader name (e.g. "winmm.dll" when the game already had a version.dll).</summary>
+    public string? Proxy { get; set; }
 }
 
 public enum StoreFileKind { Added, Replaced, Override, Removed, DataFile }
@@ -276,6 +278,21 @@ public static partial class OptiScalerInstaller
                     case "message":
                         installed.Message = installed.Message is null ? step.Text : installed.Message + " " + step.Text;
                         break;
+                    case "proxy":
+                    {
+                        // The first loader whose name the game folder doesn't already have (another mod's, or the game's own),
+                        // one at a time, in the project's order. Its name is recorded so updates and removal use the same one.
+                        var downloadId = step.From!.Split(':', 2)[0];
+                        if (!plan.StoreSources.TryGetValue(downloadId, out var root)) throw new IOException($"The download \"{downloadId}\" is missing.");
+                        var dir = places.Resolve(step.To!);
+                        var pick = step.Candidates!.FirstOrDefault(c => File.Exists(Path.Combine(root, c)) && !File.Exists(Path.Combine(dir, Path.GetFileName(c))));
+                        if (pick is null)
+                            throw new InvalidOperationException($"The game already has a file under every name {entry.Name} can load as ({string.Join(", ", step.Candidates!.Select(Path.GetFileName))}), so it wasn't added.");
+                        PutFile(Path.Combine(root, pick), Path.Combine(dir, Path.GetFileName(pick)), target, dataDir, entry, installed, undo, log);
+                        installed.Proxy = Path.GetFileName(pick);
+                        log.Write($"  loads as {installed.Proxy}");
+                        break;
+                    }
                 }
             }
 
@@ -284,7 +301,18 @@ public static partial class OptiScalerInstaller
             {
                 var path = Path.Combine(target, rel);
                 var isOurs = installed.Files.Any(f => f.Path.Equals(rel, StringComparison.OrdinalIgnoreCase));
-                if (isOurs || installed.Folders.Any(f => rel.StartsWith(f + "\\", StringComparison.OrdinalIgnoreCase)))
+                if (isOurs && rel.EndsWith(".ini", StringComparison.OrdinalIgnoreCase) && File.Exists(path))
+                {
+                    // An edited .ini of the add-on: the new version's file, with the user's values for the keys it still has.
+                    var fresh = IniFile.Load(path);
+                    var mine = IniFile.Parse(System.Text.Encoding.UTF8.GetString(bytes));
+                    var kept = 0;
+                    foreach (var (section, key, value) in mine.Entries())
+                        if (fresh.Has(section, key) && fresh.Get(section, key) != value) { fresh.Set(section, key, value); kept++; }
+                    fresh.Save(path);
+                    log.Write($"  kept {kept} of your settings in {rel}");
+                }
+                else if (isOurs || installed.Folders.Any(f => rel.StartsWith(f + "\\", StringComparison.OrdinalIgnoreCase)))
                 {
                     Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                     File.WriteAllBytes(path, bytes);
@@ -388,7 +416,8 @@ public static partial class OptiScalerInstaller
         Stack<Action> undo, InstallLog log, bool userFile = false)
     {
         var name = Path.GetFileName(to);
-        if (!userFile)
+        // The one named exception (StoreCatalog.NvidiaBundleAllowed): dlssg_for_sm86's own release, its bundled NVIDIA runtimes included.
+        if (!userFile && !StoreCatalog.NvidiaBundleAllowed(entry))
         {
             if (StoreCatalog.IsNeverDownloaded(name) || StoreCatalog.IsNeverDownloaded(from))
                 throw new InvalidOperationException($"{name} is always supplied by the user, so {entry.Name} wasn't added.");

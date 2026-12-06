@@ -135,6 +135,16 @@ public sealed class StoreCatalog
                               || p.StartsWith("dlssg_for_sm86", StringComparison.OrdinalIgnoreCase) || p.Equals("nvfp4", StringComparison.OrdinalIgnoreCase));
     }
 
+    /// <summary>
+    /// The one named exception to "NVIDIA's files are always the user's" (Dev's decision, 2026-12-05): dlssg_for_sm86's official
+    /// release zip from github.com/sdli1995/dlssg_for_sm86 bundles NVIDIA's runtime DLLs, and Upshift may download it and copy them
+    /// into a game unchanged. Fixed here, by id and repository, so no store.json can widen it to another entry.
+    /// </summary>
+    public const string NvidiaBundleEntry = "dlssg-for-sm86";
+    public static bool NvidiaBundleAllowed(StoreEntry e) =>
+        e.Id == NvidiaBundleEntry && e.Type == StoreTypes.Recipe
+        && e.Repo.TrimEnd('/').Equals("https://github.com/sdli1995/dlssg_for_sm86", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Everything wrong with an entry (empty when it's fine).</summary>
     public static List<string> Problems(StoreEntry e)
     {
@@ -148,6 +158,7 @@ public sealed class StoreCatalog
         if (string.IsNullOrWhiteSpace(e.License)) p.Add("the licence is missing (write \"not stated\")");
         foreach (var api in e.Apis) if (!StoreTypes.Apis.Contains(api)) p.Add($"unknown API \"{api}\"");
         foreach (var gpu in e.Gpus) if (gpu.Vendor is not ("nvidia" or "amd" or "intel")) p.Add($"unknown GPU vendor \"{gpu.Vendor}\"");
+        foreach (var gpu in e.Gpus) if (gpu.Level is { } level && (level.Length is 0 or > 20 || level.Contains('\n'))) p.Add("a GPU level is a short word or two");
 
         // Only the type's own part may be filled in.
         if (e.Type != StoreTypes.Recipe && e.Recipe is not null) p.Add("only recipe entries have a recipe");
@@ -161,7 +172,9 @@ public sealed class StoreCatalog
         foreach (var kind in e.Provides ?? new())
         {
             if (!StoreGames.ProvideKinds.Contains(kind)) p.Add($"unknown provides \"{kind}\" (upscaler or framegen)");
-            else if (e.Select is null || !e.Select.TryGetValue(kind, out var sel) || string.IsNullOrWhiteSpace(sel.Label) || sel.Ini.Count == 0)
+            // An entry that can't be with OptiScaler (game:no-optiscaler) provides its own choice, not an OptiScaler.ini one.
+            else if (!(e.Needs ?? new()).Contains("game:no-optiscaler")
+                     && (e.Select is null || !e.Select.TryGetValue(kind, out var sel) || string.IsNullOrWhiteSpace(sel.Label) || sel.Ini.Count == 0))
                 p.Add($"provides {kind} needs a select.{kind} with a label and its OptiScaler.ini values");
         }
         if (e.Role is not (null or "driver-override" or "driver-scaling" or "whole-screen")) p.Add($"unknown role \"{e.Role}\"");
@@ -294,7 +307,7 @@ public sealed class StoreCatalog
                     if (parts is not { Length: 2 } || !downloads.Contains(parts[0]) || !SafeRelative(parts[1], allowEmpty: true)
                         || (!extracted.Contains(parts[0]) && parts[1].Length > 0))
                         yield return $"{at}: copies from \"downloadId:path\" of an extracted download (or \"downloadId:\" for a one-file download), without \"..\"";
-                    else if (IsNeverDownloaded(parts[1])) yield return $"{at}: {Path.GetFileName(parts[1])} is always supplied by the user";
+                    else if (IsNeverDownloaded(parts[1]) && !NvidiaBundleAllowed(e)) yield return $"{at}: {Path.GetFileName(parts[1])} is always supplied by the user";
                     if (!UnderRoot(s.To, e.Id, gameOnly: false)) yield return $"{at}: copies only into {{GameFolder}}, {{OptiScalerFolder}} or {{UpshiftData}}\\{e.Id}";
                     else copied.Add(s.To!);
                     foreach (var keep in s.Keep ?? new()) if (!SafeRelative(keep)) yield return $"{at}: \"{keep}\" isn't a path inside the copy";
@@ -306,6 +319,13 @@ public sealed class StoreCatalog
                     if (string.IsNullOrWhiteSpace(s.Name) || (s.Name != "{ProxyName}" && (s.Name.IndexOfAny(new[] { '\\', '/', ':' }) >= 0 || s.Name.Contains("..") || s.Name.Contains('{'))))
                         yield return $"{at}: the new name must be a plain file name or {{ProxyName}}";
                     else if (IsNeverDownloaded(s.Name)) yield return $"{at}: {s.Name} is always supplied by the user";
+                    break;
+                case "proxy":
+                    var pp = s.From?.Split(':', 2);
+                    if (pp is not { Length: 2 } || !extracted.Contains(pp[0]) || pp[1].Length > 0) yield return $"{at}: takes its loaders from \"downloadId:\" of an extracted download";
+                    if (s.Candidates is not { Count: > 0 } || s.Candidates.Any(c => !SafeRelative(c) || !StoreTypes.ProxyNames.Contains(Path.GetFileName(c), StringComparer.OrdinalIgnoreCase)))
+                        yield return $"{at}: lists the loader DLLs to try, each named one of {string.Join(", ", StoreTypes.ProxyNames)}";
+                    if (!UnderRoot(s.To, e.Id, gameOnly: true)) yield return $"{at}: puts the loader only into {{GameFolder}}";
                     break;
                 case "ini-set":
                     if (s.File is null || !UnderRoot(s.File, e.Id, gameOnly: false) || !s.File.EndsWith(".ini", StringComparison.OrdinalIgnoreCase))

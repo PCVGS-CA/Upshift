@@ -116,7 +116,7 @@ public static class StoreNeeds
     {
         if (value.StartsWith("step:")) return value.Length > 5 ? new GameRequirement(null, false, value[5..], value[5..]) : null;
         if (value == "dlss-fg") return new GameRequirement(null, true, "Turn on DLSS frame generation in the game's menu.", "Game has DLSS frame generation");
-        if (value == "no-optiscaler") return new GameRequirement(null, false, null, "No OptiScaler in the game (both load as dxgi.dll)", NoOptiScaler: true);
+        if (value == "no-optiscaler") return new GameRequirement(null, false, null, "No OptiScaler from Upshift in the game", NoOptiScaler: true);
         if (Regex.IsMatch(value, "^(dx12|dx11|vulkan)(\\|(dx12|dx11|vulkan))*$"))
             return new GameRequirement(value, false, null, string.Join(" or ", value.Split('|').Select(a => a switch { "dx12" => "DirectX 12", "dx11" => "DirectX 11", _ => "Vulkan" })) + " game");
         return null;

@@ -52,7 +52,9 @@ public static class StoreSetup
             if (req.DlssFg && !HasDlssFrameGeneration(g)) return Blocked("Game has no DLSS frame generation");
             if (req.Api is { } api && !StoreNeeds.ApiMet(api, g.Api)) return Blocked($"Not a {req.Text}");
             if (req.NoOptiScaler && (g.HasOptiScaler || (g.TargetDir is { } t && OptiScalerInstaller.ReadManifest(t) is { Removed: false })))
-                return Blocked("Has OptiScaler: both load as dxgi.dll, so remove OptiScaler first");
+                return Blocked(e.Provides?.Contains("framegen") == true
+                    ? "Remove OptiScaler first, or use OptiScaler's frame generation"
+                    : "Has OptiScaler: both load as dxgi.dll, so remove OptiScaler first");
         }
         // Something only the user can do on this PC (driver, SDK, your own file, Windows, the card) comes first.
         if (StoreNeedsService.Blocker(e) is { } pcBlocker) return Blocked($"First: {pcBlocker.Text}");

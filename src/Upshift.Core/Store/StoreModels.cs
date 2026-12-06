@@ -80,6 +80,8 @@ public sealed class StoreGpu
     public string Vendor { get; set; } = "";
     /// <summary>As Upshift names them: "RDNA 4", "Blackwell", "Alchemist"… Empty = every card of the vendor.</summary>
     public List<string> Generations { get; set; } = new();
+    /// <summary>How sure the project is on these cards ("Tested", "Experimental"…), shown next to them. Optional.</summary>
+    public string? Level { get; set; }
 }
 
 /// <summary>
@@ -104,6 +106,11 @@ public sealed class RecipeStep
     public string? To { get; set; }
     /// <summary>copy: files (relative to To) the user may edit; on a version change their edited copy is kept.</summary>
     public List<string>? Keep { get; set; }
+    /// <summary>
+    /// proxy: the loader DLLs to try, in order (paths inside the extracted download, e.g. "version.dll", "alternatives/winmm.dll").
+    /// The first whose file name isn't in the target folder yet is copied there; the name used is recorded.
+    /// </summary>
+    public List<string>? Candidates { get; set; }
     /// <summary>
     /// extract: only these paths inside the archive (a file, or a folder ending in "/") are unpacked, keeping their folders.
     /// Files Upshift never downloads (NVIDIA's and modified files) are skipped whatever this says.
@@ -219,7 +226,9 @@ public static class StoreTypes
         App = "app", DriverFeature = "driver-feature";
     public static readonly string[] All = { Recipe, AuthorSetup, UserSupplied, App, DriverFeature, LinkOnly, Builtin };
     public static readonly string[] Statuses = { "Stable", "Beta", "Experimental" };
-    public static readonly string[] Steps = { "download", "extract", "copy", "rename", "ini-set", "user-file", "requires", "message" };
+    public static readonly string[] Steps = { "download", "extract", "copy", "rename", "ini-set", "user-file", "requires", "message", "proxy" };
+    /// <summary>The loader names a proxy step may use (the names games load DLLs under).</summary>
+    public static readonly string[] ProxyNames = { "version.dll", "winmm.dll", "dbghelp.dll", "dinput8.dll", "dxgi.dll", "d3d12.dll" };
     public static readonly string[] Builtins = { "optiscaler", "testbuilds", "upscaler-files", "dlss5", "helixsr", "amd-fsr4" };
     public const string DriverSection = "driver";
 

@@ -246,7 +246,13 @@ public sealed partial class StorePage : Page
         Detail.Children.Add(new TextBlock { Text = e.Description, TextWrapping = TextWrapping.Wrap });
         Detail.Children.Add(new TextBlock { Text = $"{StoreTags.Gpus(e)} · {StoreTags.Apis(e)}", FontSize = 12, TextWrapping = TextWrapping.Wrap });
         if (e.Notes is { Length: > 0 } notes) Detail.Children.Add(new TextBlock { Text = notes, TextWrapping = TextWrapping.Wrap, FontSize = 13 });
-        Detail.Children.Add(new TextBlock { Text = $"Licence: {e.License}", Foreground = Subtle() });
+        Detail.Children.Add(new TextBlock { Text = $"Licence: {e.License}", Foreground = Subtle(), TextWrapping = TextWrapping.Wrap });
+        if (StoreService.Gone(e))
+            Detail.Children.Add(new InfoBar
+            {
+                IsOpen = true, IsClosable = false, Severity = InfoBarSeverity.Informational, Title = "No longer available from its author",
+                Message = "Its GitHub repository or release is gone. Games that have it keep working; Upshift no longer checks it for updates."
+            });
         if (!StoreService.WorksOnThisPc(e)) Detail.Children.Add(new InfoBar { IsOpen = true, IsClosable = false, Severity = InfoBarSeverity.Informational, Message = "Not for the graphics card in this PC." });
 
         var linkText = e.Type is StoreTypes.DriverFeature || e.Section == StoreTypes.DriverSection ? "Open page" : "Open project page";

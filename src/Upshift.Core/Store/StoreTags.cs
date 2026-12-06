@@ -15,7 +15,7 @@ public static class StoreTags
             "amd" => "AMD" + Range(g.Generations, Amd, "RX "),
             "intel" => g.Generations.Count > 0 && g.Generations.All(x => x is "Battlemage" or "Xe2 integrated") ? "Intel Arc B / Xe2" : "Intel Arc",
             _ => g.Vendor
-        }));
+        } + (g.Level is { Length: > 0 } level ? $" ({level})" : "")));
     }
 
     /// <summary>" RTX 20+" (from the oldest named to the newest there is), " RX 5000–6000", " RTX 40"; "" for every card.</summary>

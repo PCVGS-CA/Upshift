@@ -391,6 +391,9 @@ public static partial class OptiScalerInstaller
         // A settings file from an earlier install (ours or another) doesn't stop anything: it can be backed up and removed.
         if (ReadManifest(targetDir) is not { Removed: false } && File.Exists(Path.Combine(targetDir, LeftoverIni)))
             preview.Leftovers.Add(LeftoverIni);
+        // dlssg_for_sm86 from the Store: not with OptiScaler in the same game until that's tested.
+        if (ReadStoreRecord(targetDir).Entries.Any(e => e.EntryId == Store.StoreCatalog.NvidiaBundleEntry))
+            preview.Blockers.Add("This game has dlssg_for_sm86 from the Upscaler Store. Remove it first, or keep it for frame generation without OptiScaler.");
         // A game another app set up (AMDNR Launcher, NeuralHub): said by name, instead of "an OptiScaler copy".
         if (Store.ForeignSetups.Blocker(targetDir) is { } foreign) preview.Blockers.Add(foreign);
         else foreach (var name in ProxyNames.Where(n => IsOptiScalerDll(Path.Combine(targetDir, n))))
