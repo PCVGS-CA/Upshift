@@ -1430,6 +1430,9 @@ errors and no warnings.
     skip it; Store detail InfoBar "No longer available from its author".
   - Tested: harness t12 22/22 (real 0.4.3-bugfix download), t10 29/29, t11 54/54, the Store detail in the app. Not tested: an RTX
     30/20 game, the gone path against GitHub, the game-page settings in the app.
+  - **Published as 1.9.0-beta.1 (2026-12-05)** at the user's "release it as a test version on github": tag v1.9.0-beta.1 (ab76672),
+    GitHub pre-release in the beta channel, not Latest (1.8.1 copies never see it). Branch `beta` fast-forwarded to it (betas read
+    catalog.v2.json from there); main untouched at 1.8.1.
 
 ## Next
 
