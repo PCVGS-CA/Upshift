@@ -11,9 +11,9 @@
         </Grid.RowDefinitions>
 
         <StackPanel Spacing="4">
-            <TextBlock Text="Upscaler Store" FontSize="26" FontWeight="SemiBold" />
+            <TextBlock Text="{StaticResource UiUpscalerStore}" FontSize="26" FontWeight="SemiBold" />
             <TextBlock Foreground="{StaticResource SubtleTextBrush}" TextWrapping="Wrap"
-                       Text="Upscalers, forks, test projects and driver features for every graphics card. Best on NVIDIA and Intel. On Radeon, it works alongside AMDNR. What Upshift installs comes from the author's own GitHub release, checked, and comes out again exactly." />
+                       Text="{StaticResource UiUpscalersForksTestProjectsAndDriver}" />
         </StackPanel>
 
         <!-- Filters -->
@@ -24,24 +24,24 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-            <ToggleSwitch x:Name="FitsSwitch" Header="Works on my PC" IsOn="True" Toggled="Filter_Changed" AutomationProperties.Name="Works on my PC" />
-            <ComboBox x:Name="StatusBox" Grid.Column="1" Header="Status" MinWidth="150" SelectionChanged="Filter_Changed" AutomationProperties.Name="Status filter">
-                <ComboBoxItem Content="All" Tag="" IsSelected="True" />
-                <ComboBoxItem Content="Stable" Tag="Stable" />
-                <ComboBoxItem Content="Beta" Tag="Beta" />
-                <ComboBoxItem Content="Experimental" Tag="Experimental" />
+            <ToggleSwitch x:Name="FitsSwitch" Header="{StaticResource UiWorksOnMyPc}" IsOn="True" Toggled="Filter_Changed" AutomationProperties.Name="{StaticResource UiWorksOnMyPc}" />
+            <ComboBox x:Name="StatusBox" Grid.Column="1" Header="{StaticResource UiStatus}" MinWidth="150" SelectionChanged="Filter_Changed" AutomationProperties.Name="Status filter">
+                <ComboBoxItem Content="{StaticResource UiAll}" Tag="" IsSelected="True" />
+                <ComboBoxItem Content="{StaticResource UiStable}" Tag="Stable" />
+                <ComboBoxItem Content="{StaticResource UiBeta}" Tag="Beta" />
+                <ComboBoxItem Content="{StaticResource UiExperimental}" Tag="Experimental" />
             </ComboBox>
-            <ComboBox x:Name="TypeBox" Grid.Column="2" Header="Type" MinWidth="200" SelectionChanged="Filter_Changed" AutomationProperties.Name="Type filter">
-                <ComboBoxItem Content="All" Tag="" IsSelected="True" />
-                <ComboBoxItem Content="Installs into a game" Tag="recipe" />
-                <ComboBoxItem Content="Runs the author's setup" Tag="author-setup" />
-                <ComboBoxItem Content="You supply the file" Tag="user-supplied" />
-                <ComboBoxItem Content="App" Tag="app" />
-                <ComboBoxItem Content="Driver feature" Tag="driver-feature" />
-                <ComboBoxItem Content="Built into Upshift" Tag="builtin" />
-                <ComboBoxItem Content="Not installable yet" Tag="link-only" />
+            <ComboBox x:Name="TypeBox" Grid.Column="2" Header="{StaticResource UiType}" MinWidth="200" SelectionChanged="Filter_Changed" AutomationProperties.Name="Type filter">
+                <ComboBoxItem Content="{StaticResource UiAll}" Tag="" IsSelected="True" />
+                <ComboBoxItem Content="{StaticResource UiInstallsIntoAGame}" Tag="recipe" />
+                <ComboBoxItem Content="{StaticResource UiRunsTheAuthorSSetup}" Tag="author-setup" />
+                <ComboBoxItem Content="{StaticResource UiYouSupplyTheFile}" Tag="user-supplied" />
+                <ComboBoxItem Content="{StaticResource UiApp}" Tag="app" />
+                <ComboBoxItem Content="{StaticResource UiDriverFeature}" Tag="driver-feature" />
+                <ComboBoxItem Content="{StaticResource UiBuiltIntoUpshift}" Tag="builtin" />
+                <ComboBoxItem Content="{StaticResource UiNotInstallableYet}" Tag="link-only" />
             </ComboBox>
-            <TextBox x:Name="SearchBox" Grid.Column="3" Header="Search" PlaceholderText="Name, author, description…" TextChanged="Search_Changed"
+            <TextBox x:Name="SearchBox" Grid.Column="3" Header="{StaticResource UiSearch}" PlaceholderText="{StaticResource UiNameAuthorDescription}" TextChanged="Search_Changed"
                      AutomationProperties.Name="Search the store" />
         </Grid>
 

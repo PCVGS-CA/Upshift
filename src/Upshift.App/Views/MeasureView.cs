@@ -249,7 +249,7 @@ public sealed class MeasureView : UserControl
     private static FrameworkElement OverlayRow()
     {
         var settings = AppServices.Settings.Current;
-        var toggle = new ToggleSwitch { Header = "Show overlay while measuring", IsOn = settings.MeasureOverlay };
+        var toggle = new ToggleSwitch { Header = UiText.T("Show overlay while measuring"), IsOn = settings.MeasureOverlay };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(toggle, "Show overlay while measuring");
         toggle.Toggled += (_, _) =>
         {
@@ -322,7 +322,7 @@ public sealed class MeasureView : UserControl
                 stop.Click += (_, _) => Measurement.StopEarly();
                 buttons.Children.Add(stop);
             }
-            var cancel = new Button { Content = "Cancel" };
+            var cancel = new Button { Content = UiText.T("Cancel") };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(cancel, "Cancel measuring");
             cancel.Click += (_, _) => Measurement.Cancel();
             buttons.Children.Add(cancel);
@@ -408,7 +408,7 @@ public sealed class MeasureView : UserControl
             {
                 Title = "Measure performance",
                 Content = new TextBlock { Text = Measurement.PermissionExplanation, TextWrapping = TextWrapping.Wrap },
-                PrimaryButtonText = "Continue", CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Primary,
+                PrimaryButtonText = "Continue", CloseButtonText = UiText.T("Cancel"), DefaultButton = ContentDialogButton.Primary,
                 XamlRoot = XamlRoot
             });
             if (answer != ContentDialogResult.Primary) return;

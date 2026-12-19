@@ -70,7 +70,7 @@ public sealed partial class GameCardViewModel : ObservableObject
         BuildText = info.Is64Bit switch { true => "64-bit", false => "32-bit", null => "Unknown" };
 
         HasAntiCheat = info.HasAntiCheat;
-        AntiCheatText = info.HasAntiCheat ? string.Join(", ", info.AntiCheat) : "None found";
+        AntiCheatText = info.HasAntiCheat ? string.Join(", ", info.AntiCheat) : UiText.T("None found");
         AntiCheatMessage = info.HasAntiCheat
             ? $"It uses {AntiCheatText}. Adding DLL files to online games can get your account banned, so nothing will be installed here."
             : "";
@@ -108,7 +108,7 @@ public sealed partial class GameCardViewModel : ObservableObject
 
         if (info.HasAntiCheat)
         {
-            BadgeText = "Blocked";
+            BadgeText = UiText.T("Blocked");
             BadgeForeground = Ui.Brush("#8A2B12");
         }
         else if (info.HasOptiScaler)
@@ -448,7 +448,7 @@ public sealed partial class GameCardViewModel : ObservableObject
     /// <summary>The Upscaling tab's line when OptiScaler isn't in the game.</summary>
     public string NotInstalledText => HiddenForAmdnr
         ? "On your Radeon, AMDNR is the suggested upscaling route (see Overview). To use Upshift's OptiScaler instead, turn on \"Use OptiScaler on my Radeon instead of AMDNR\" in Settings > OptiScaler."
-        : "Install OptiScaler to choose the upscaler, frame generation and frame cap.";
+        : UiText.T("Install OptiScaler to choose the upscaler, frame generation and frame cap.");
     public string InstalledText { get; }
 
     /// <summary>The FSR 4 source in use and its file's version, or "" when FSR 4 isn't turned on in Upshift's options.</summary>
