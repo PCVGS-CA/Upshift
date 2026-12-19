@@ -20,8 +20,6 @@ public sealed partial class MainWindow : Window
             resources["SubtleTextBrush"] = Ui.Brush("#B4B4B4");
             resources["HairlineBrush"] = Ui.Brush("#3C3C3C");
             resources["CardSurfaceBrush"] = Ui.Brush("#292929");
-            resources["CardBackgroundFillColorDefaultBrush"] = resources["CardSurfaceBrush"];
-            resources["CardStrokeColorDefaultBrush"] = resources["HairlineBrush"];
             resources["UpshiftAccentBrush"] = Ui.Brush("#ECECEC");
             resources["SystemAccentColorLight1"] = Ui.Brush("#B4B4B4").Color;
             resources["SystemAccentColorLight2"] = Ui.Brush("#ECECEC").Color;
