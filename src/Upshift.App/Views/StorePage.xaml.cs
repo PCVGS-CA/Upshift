@@ -152,8 +152,8 @@ public sealed partial class StorePage : Page
         return new Border
         {
             Child = grid, CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1),
-            BorderBrush = (Brush)Application.Current.Resources["CardStrokeColorDefaultBrush"],
-            Background = (Brush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"], Tag = e
+            BorderBrush = (Brush)Application.Current.Resources["HairlineBrush"],
+            Background = (Brush)Application.Current.Resources["CardSurfaceBrush"], Tag = e
         };
     }
 

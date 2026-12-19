@@ -56,8 +56,8 @@
                     <StackPanel x:Name="Cards" Spacing="6" AutomationProperties.Name="Store entries" />
                 </StackPanel>
             </ScrollViewer>
-            <Border Grid.Column="1" CornerRadius="8" Padding="18" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+            <Border Grid.Column="1" CornerRadius="8" Padding="18" Background="{StaticResource CardSurfaceBrush}"
+                    BorderBrush="{StaticResource HairlineBrush}" BorderThickness="1">
                 <ScrollViewer>
                     <StackPanel x:Name="Detail" Spacing="10" />
                 </ScrollViewer>
