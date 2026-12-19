@@ -113,15 +113,15 @@ public sealed class GameNoticesView : CardPart
                                "Upshift never downloads or installs REFramework.", 12, subtle: true));
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        var get = new Button { Content = "Get REFramework" };
+        var get = new Button { Content = UiText.T("Get REFramework") };
         get.Click += async (_, _) => await Windows.System.Launcher.LaunchUriAsync(new Uri(ReEngineGames.DownloadPage));
-        var again = new Button { Content = "Check again" };
+        var again = new Button { Content = UiText.T("Check again") };
         again.Click += (_, _) => Rebuild();
         buttons.Children.Add(get);
         buttons.Children.Add(again);
         if (installed && RemoveOptiScaler is { } remove)
         {
-            var removeButton = new Button { Content = "Remove OptiScaler" };
+            var removeButton = new Button { Content = UiText.T("Remove OptiScaler") };
             removeButton.Click += async (_, _) => { await remove(); Rebuild(); };
             buttons.Children.Add(removeButton);
         }
@@ -130,7 +130,7 @@ public sealed class GameNoticesView : CardPart
         var bar = new InfoBar
         {
             IsOpen = true, IsClosable = false, Severity = warning == ReFrameworkWarning.Confirmed ? InfoBarSeverity.Warning : InfoBarSeverity.Informational,
-            Title = "REFramework isn't installed", Content = body
+            Title = UiText.T("REFramework isn't installed"), Content = body
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(bar, "REFramework notice");
         return bar;

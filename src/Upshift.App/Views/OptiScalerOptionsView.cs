@@ -295,7 +295,7 @@ public sealed partial class OptiScalerOptionsView : UserControl
             : "To check: load a save, then press Insert for OptiScaler's menu."));
 
         var panel = new StackPanel { Spacing = 8 };
-        panel.Children.Add(new TextBlock { Text = "OptiScaler options", FontWeight = FontWeights.SemiBold });
+        panel.Children.Add(new TextBlock { Text = UiText.T("OptiScaler options"), FontWeight = FontWeights.SemiBold });
         panel.Children.Add(new Border
         {
             CornerRadius = new CornerRadius(8),
@@ -482,7 +482,7 @@ public sealed partial class OptiScalerOptionsView : UserControl
         var toggle = new ToggleSwitch { Header = "FSR 4", IsOn = inUse != Fsr4Source.Off };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(toggle, "FSR 4");
 
-        var source = new ComboBox { Header = "Source", MinWidth = 280, HorizontalAlignment = HorizontalAlignment.Left };
+        var source = new ComboBox { Header = UiText.T("Source"), MinWidth = 280, HorizontalAlignment = HorizontalAlignment.Left };
         foreach (var (s, label) in offered) source.Items.Add(new ComboBoxItem { Content = label, Tag = s });
         var shown = inUse != Fsr4Source.Off ? inUse : preferred;
         source.SelectedItem = source.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (Fsr4Source)i.Tag == shown) ?? source.Items[0];
@@ -540,7 +540,7 @@ public sealed partial class OptiScalerOptionsView : UserControl
         };
 
         var watermarkOn = string.Equals(ini.Get("FSR", "Fsr4EnableWatermark"), "true", StringComparison.OrdinalIgnoreCase);
-        var watermark = new ToggleSwitch { Header = "Show FSR 4 watermark", IsOn = watermarkOn };
+        var watermark = new ToggleSwitch { Header = UiText.T("Show FSR 4 watermark"), IsOn = watermarkOn };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(watermark, "Show FSR 4 watermark");
         watermark.Toggled += async (_, _) =>
         {
@@ -582,7 +582,7 @@ public sealed partial class OptiScalerOptionsView : UserControl
     private FrameworkElement Fsr4ModelSection(GameCardViewModel card, IniFile ini, GpuInfo? gpu)
     {
         if (!Fsr4Models.Supported(ini))
-            return Group(new TextBlock { Text = "FSR 4 model" }, Subtle(Services.TestBuilds.NeedsNewerText("FSR 4 model choice")));
+            return Group(new TextBlock { Text = UiText.T("FSR 4 model") }, Subtle(Services.TestBuilds.NeedsNewerText("FSR 4 model choice")));
         var api = card.Info.Api;
         var offered = Fsr4Models.Offered(gpu, api, ini);
         var current = Fsr4Models.Current(ini);
@@ -617,7 +617,7 @@ public sealed partial class OptiScalerOptionsView : UserControl
         {
             // No Minimum/Maximum: the NumberBox clamps to them itself (an empty box or 0 came back as 1). The range is
             // applied in ValueChanged instead.
-            PlaceholderText = "No cap", Width = 140,
+            PlaceholderText = UiText.T("No cap"), Width = 140,
             SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Hidden, AcceptsExpression = false,
             ValidationMode = NumberBoxValidationMode.InvalidInputOverwritten,
             Value = saved ?? double.NaN
@@ -647,7 +647,10 @@ public sealed partial class OptiScalerOptionsView : UserControl
         void Refresh()
         {
             var hz = display?.RefreshHz;
-            Helpers.Hints.Set(hint, hz is { } h
+            Helpers.Hints.Set(hint, UiText.Russian
+                ? hz is { } rate ? $"Укажите стабильный FPS или {OptiScalerOptions.CapUnderRefresh(rate)} для экрана {rate} Гц."
+                    : "Укажите частоту кадров, которую игра поддерживает стабильно."
+                : hz is { } h
                 ? $"A rate the game can hold, or {OptiScalerOptions.CapUnderRefresh(h)} at {h} Hz. " +
                   $"Example: if it runs between 55 and 75 fps, a cap of 60 gives smoother motion. For games that run faster than your screen, " +
                   $"use {OptiScalerOptions.CapUnderRefresh(h)}, just under your {h} Hz display."
@@ -721,7 +724,8 @@ public sealed partial class OptiScalerOptionsView : UserControl
             WithGuide(row, "Frame cap (fps)", AppServices.Catalog.Guides.FrameCap, offered, gpu, Fill),
             hint,
             tooHigh,
-            Subtle("Uses OptiScaler's own limiter, which works through Reflex: the game must support Reflex (on AMD and Intel cards OptiScaler's fakenvapi stands in for it). " +
+            Subtle(UiText.Russian ? "Лимит работает через Reflex и учитывает сгенерированные кадры. Перезапустите игру для применения."
+                : "Uses OptiScaler's own limiter, which works through Reflex: the game must support Reflex (on AMD and Intel cards OptiScaler's fakenvapi stands in for it). " +
                    "With frame generation on, the cap is the final frame rate you see, generated frames included. Takes effect after restarting the game."));
     }
 
@@ -757,7 +761,7 @@ public sealed partial class OptiScalerOptionsView : UserControl
 
     private FrameworkElement FpsCounterSection(GameCardViewModel card, IniFile ini)
     {
-        var toggle = new ToggleSwitch { Header = "Show FPS counter", IsOn = OptiScalerOptions.FpsCounterOn(ini) };
+        var toggle = new ToggleSwitch { Header = UiText.T("Show FPS counter"), IsOn = OptiScalerOptions.FpsCounterOn(ini) };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(toggle, "Show FPS counter");
         toggle.Toggled += async (_, _) =>
         {
@@ -840,8 +844,8 @@ public sealed partial class OptiScalerOptionsView : UserControl
         var stable = Services.TestBuilds.StableVersion;
         var box = Combo("OptiScaler version", new[]
         {
-            Item("stable", $"Stable ({stable.TrimStart('v')})"),
-            Item("test", "Test build" + (Services.TestBuilds.Newest is { } n ? $" ({OptiScalerOptions.TestBuildText(n.Tag, null, null).Replace("test build · ", "")})" : ""))
+            Item("stable", $"{UiText.T("Stable")} ({stable.TrimStart('v')})"),
+            Item("test", UiText.T("Test build") + (Services.TestBuilds.Newest is { } n ? $" ({OptiScalerOptions.TestBuildText(n.Tag, null, null).Replace("test build · ", "")})" : ""))
         });
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, "OptiScaler version");
         box.SelectedIndex = onTest ? 1 : 0;
@@ -857,7 +861,7 @@ public sealed partial class OptiScalerOptionsView : UserControl
         panel.Children.Add(box);
         if (onTest)
         {
-            panel.Children.Add(Subtle($"OptiScaler {Services.TestBuilds.Text(manifest.Version, card.Info.TargetDir, manifest.ProxyName)}"
+            panel.Children.Add(Subtle(UiText.Russian ? $"OptiScaler · тестовая сборка {manifest.Version}" : $"OptiScaler {Services.TestBuilds.Text(manifest.Version, card.Info.TargetDir, manifest.ProxyName)}"
                                       + (Services.TestBuilds.IsHeld(card.Info) ? " · kept on this build" : "")));
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
             if (Services.TestBuilds.PreviousOf(manifest.Version) is { } previous)
@@ -885,7 +889,7 @@ public sealed partial class OptiScalerOptionsView : UserControl
                 };
                 buttons.Children.Add(newestButton);
             }
-            var toStable = new Button { Content = "Back to Stable", IsEnabled = AppServices.PretendGpu is null };
+            var toStable = new Button { Content = UiText.T("Back to Stable"), IsEnabled = AppServices.PretendGpu is null };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(toStable, "Back to Stable");
             toStable.Click += async (_, _) =>
             {
@@ -908,7 +912,7 @@ public sealed partial class OptiScalerOptionsView : UserControl
     private FrameworkElement AnrSection(GameCardViewModel card, Services.AnrGames.InUse anr)
     {
         var panel = new StackPanel { Spacing = 6 };
-        panel.Children.Add(new TextBlock { Text = Anr.InGameHint + ".", TextWrapping = TextWrapping.Wrap, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+        panel.Children.Add(new TextBlock { Text = UiText.T(Anr.InGameHint + "."), TextWrapping = TextWrapping.Wrap, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
         var date = anr.Released is { } r ? $" · released {r.LocalDateTime:d MMM yyyy}" : "";
         var held = Services.AnrGames.IsHeld(card.Info);
         panel.Children.Add(Subtle($"ANR {Anr.ShortVersion(anr.Version)}{date}" + (held ? " · kept on this version" : "")));
@@ -939,7 +943,7 @@ public sealed partial class OptiScalerOptionsView : UserControl
             };
             buttons.Children.Add(newestButton);
         }
-        var switchBack = new Button { Content = "Switch back", IsEnabled = !pretend };
+        var switchBack = new Button { Content = UiText.T("Switch back"), IsEnabled = !pretend };
         ToolTipService.SetToolTip(switchBack, "Takes ANR out: plain OptiScaler again, exactly as before");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(switchBack, "Switch back to plain OptiScaler");
         switchBack.Click += async (_, _) =>
@@ -966,13 +970,13 @@ public sealed partial class OptiScalerOptionsView : UserControl
 
     private static ComboBox Combo(string header, IEnumerable<ComboBoxItem> items)
     {
-        var box = new ComboBox { Header = header, MinWidth = 320, HorizontalAlignment = HorizontalAlignment.Left };
+        var box = new ComboBox { Header = UiText.T(header), MinWidth = 320, HorizontalAlignment = HorizontalAlignment.Left };
         foreach (var item in items) box.Items.Add(item);
         return box;
     }
 
     private static ComboBoxItem Item(string id, string label, bool enabled = true) =>
-        new() { Tag = id, Content = label, IsEnabled = enabled };
+        new() { Tag = id, Content = UiText.T(label), IsEnabled = enabled };
 
     /// <summary>An option with a short grey description under its name.</summary>
     private static ComboBoxItem DescribedItem(string id, string label, string? description, bool enabled = true)
@@ -1002,7 +1006,7 @@ public sealed partial class OptiScalerOptionsView : UserControl
         IEnumerable<(string Id, string Label)> offered, GpuInfo? gpu, Func<string, string>? fill = null)
     {
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(control, label);
-        var labelBlock = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center };
+        var labelBlock = new TextBlock { Text = UiText.T(label), VerticalAlignment = VerticalAlignment.Center };
         if (guide.Rows.Count == 0) return new StackPanel { Spacing = 6, Children = { labelBlock, control } };
         var flyout = new Flyout
         {
@@ -1083,7 +1087,7 @@ public sealed partial class OptiScalerOptionsView : UserControl
 
     private static TextBlock Subtle(string text)
     {
-        var note = Helpers.Hints.Note(text);
+        var note = Helpers.Hints.Note(UiText.T(text));
         if (text.Length == 0) note.Visibility = Visibility.Collapsed;
         return note;
     }

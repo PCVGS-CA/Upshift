@@ -53,6 +53,7 @@ public partial class App : Application
 
             // Whether the last session closed properly (HelixSR's safety net uses it); this one's marker goes when its window closes.
             Services.RunMarker.Start();
+            UiText.Initialize();
             MainAppWindow = new MainWindow();
             MainAppWindow.Closed += (_, _) => Services.RunMarker.End();
             MainAppWindow.Activate();
