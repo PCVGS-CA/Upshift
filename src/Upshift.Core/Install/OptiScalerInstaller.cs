@@ -396,6 +396,8 @@ public static partial class OptiScalerInstaller
         else foreach (var name in ProxyNames.Where(n => IsOptiScalerDll(Path.Combine(targetDir, n))))
             preview.Blockers.Add($"{name} is an OptiScaler copy that this app didn't install. Remove it first.");
 
+        if (ReadStoreRecord(targetDir).Entries.Any(e => e.EntryId == "mfg-unlocker"))
+            preview.Blockers.Add("Remove standalone MFG Unlocker first. Use its plugin with OptiScaler 10.");
         var proxy = proxyName ?? AutoProxyName(targetDir);
         if (proxy is null)
         {

@@ -59,6 +59,8 @@ public static class StoreService
     {
         if (!entry.Installable) return "Nothing is installed for this one.";
         if (game.HasAntiCheat) return "Not for games with anti-cheat.";
+        if (MfgUnlocker.Pinned(entry.Id) && game.Is64Bit == false) return "Requires a 64-bit game.";
+        if (entry.Id == "mfg-unlocker" && game.HasOptiScaler) return "Use the MFG Unlocker plugin with OptiScaler.";
         if (game.TargetDir is null) return "The game's folder isn't known.";
         if (entry.Type == StoreTypes.AuthorSetup && AuthorSetup.Blocked(AppServices.DataDir).TryGetValue(entry.Id, out var why))
             return $"Can't be managed safely on this PC: {why}";

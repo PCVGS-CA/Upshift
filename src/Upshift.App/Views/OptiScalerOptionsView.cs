@@ -6,6 +6,8 @@ using Upshift.Core.Hardware;
 using Upshift.Core.Detection;
 using Upshift.Core.Install;
 using Upshift.Core.Models;
+using Upshift.Core.Store;
+using Upshift.App.Services;
 using Upshift.Core.UserFiles;
 
 namespace Upshift.App.Views;
@@ -237,10 +239,58 @@ public sealed partial class OptiScalerOptionsView : UserControl
             fgBox.Items.Add(Item("store:" + entry.Id, select.Label));
             if (IsChosen(select, ini)) fgBox.SelectedItem = fgBox.Items[^1];
         }
+        var mfg = StoreService.Store.Find(MfgUnlocker.PluginId);
+        var hasMfg = StoreService.InGame(card.Info, MfgUnlocker.PluginId) is not null;
+        if (mfg is not null && (hasMfg || MfgUnlocker.OfferPlugin(card.Info, gpu)))
+        {
+            fgBox.Items.Add(Item(MfgUnlocker.PluginId, "DLSS MFG for RTX 20/30 (experimental)"));
+            if (hasMfg)
+            {
+                fgBox.SelectedItem = fgBox.Items[^1];
+                fgNote = Subtle("Enable frame generation in game. Choose Override DLSSG Ratio in the OptiScaler menu.");
+            }
+        }
         fgBox.SelectionChanged += async (_, _) =>
         {
             if (_building || fgBox.SelectedItem is not ComboBoxItem { Tag: string id } || Library is null) return;
             if (AppServices.PretendGpu is not null) return;
+            if (mfg is not null && (id == MfgUnlocker.PluginId || hasMfg))
+            {
+                bool enable = id == MfgUnlocker.PluginId;
+                if (enable == hasMfg) return;
+                try
+                {
+                    if (enable)
+                    {
+                        var state = StoreSetup.ForGame(mfg, card.Info);
+                        if (state.Kind == StoreSetup.GameKind.Blocked)
+                        {
+                            await Notice("DLSS MFG", state.Status);
+                            Build();
+                            return;
+                        }
+                        var text = "Install MFG Unlocker and enable ASI plugins. Offline games without anti-cheat only. Crashes are possible.";
+                        if (state.Kind == StoreSetup.GameKind.SetUp) text += " This game will switch to an OptiScaler 10 test build.";
+                        if (anrInGame is not null) text += " ANR will be removed.";
+                        if (ShowDialog is null || await ShowDialog(new ContentDialog
+                        {
+                            XamlRoot = XamlRoot, Title = "DLSS MFG · " + card.Name,
+                            Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap },
+                            PrimaryButtonText = "Install", CloseButtonText = "Cancel"
+                        }) != ContentDialogResult.Primary) { Build(); return; }
+                    }
+                    var result = await Library.ChangeMfgAsync(card, mfg, enable);
+                    if (result is { Success: false }) await Notice("DLSS MFG", result.Message);
+                    if (result is not { Success: true }) { Build(); return; }
+                    if (enable) return;
+                }
+                catch (Exception ex)
+                {
+                    await Notice("DLSS MFG", ex.Message);
+                    Build();
+                    return;
+                }
+            }
             if (id.StartsWith("store:"))
             {
                 await Save(card, Values(fgProviders.First(p => "store:" + p.Entry.Id == id).Select.Ini));
