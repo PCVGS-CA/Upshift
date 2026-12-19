@@ -10,6 +10,11 @@
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
             </ResourceDictionary.MergedDictionaries>
 
+            <Style TargetType="ToggleSwitch">
+                <Setter Property="OnContent" Value="On" />
+                <Setter Property="OffContent" Value="Off" />
+            </Style>
+
             <!-- One teal accent from the Upshift logo family (logo teal is #19C3B0), dark enough for white text:
                  #0E7A6F is 5.2:1 on white (WCAG AA). Applied to the built-in controls too. -->
             <Color x:Key="SystemAccentColor">#0E7A6F</Color>
