@@ -466,7 +466,7 @@ public sealed partial class LibraryPage : Page
             if (await ShowDialogAsync(first) != ContentDialogResult.Primary) return;
         }
 
-        // Capcom RE Engine games need REFramework before OptiScaler works (OptiScaler's wiki). Upshift never installs it.
+        // Capcom RE Engine games need REFramework before OptiScaler works (OptiScaler's wiki).
         if (ReEngineGames.Text(ReEngineGames.For(card.Info, AppServices.Catalog.ReEngine)) is { } reText)
         {
             var warning = new ContentDialog

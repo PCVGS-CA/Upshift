@@ -600,11 +600,59 @@ public sealed partial class LibraryViewModel : ObservableObject
             card.LaunchError = "Upshift is installing or updating this game. Play is available again when that's done.";
             return;
         }
+        try
+        {
+            if (await StoreService.RepairModsAsync(card.Info, new Progress<string>(s => StatusText = s)) is { } failure)
+            {
+                card.LaunchError = StatusText = failure.Message;
+                return;
+            }
+        }
+        catch (Exception ex)
+        {
+            card.LaunchError = StatusText = $"Mod repair failed: {Helpers.ScreenText.Clean(ex.Message)}";
+            return;
+        }
         var options = card.LaunchOptions;
         var result = await Task.Run(() => Core.Launch.GameLauncher.Launch(card.Info, options));
         card.LaunchError = result.Success ? null : result.Message;
-        if (result.Success) AppServices.History.Launched(card.Info.Id);
+        if (result.Success)
+        {
+            AppServices.History.Launched(card.Info.Id);
+            if (AppServices.Settings.Current.RepairGameMods && !card.HasAntiCheat &&
+                (card.IsInstalledByUs || StoreService.InGame(card.Info).Any(e => Core.Store.ModRepair.Pinned(e.EntryId))))
+                _ = CheckAfterCrashAsync(card.Info);
+        }
         StatusText = result.Success ? result.Message : string.Empty;
+    }
+
+    private async Task CheckAfterCrashAsync(GameInfo game)
+    {
+        try
+        {
+            // Store launches return the launcher process, so match the actual game's full path.
+            for (int i = 0; i < 90; i++)
+            {
+                using var process = Measurement.FindGame(game);
+                if (process is not null && string.Equals(process.MainModule?.FileName, game.ExePath, StringComparison.OrdinalIgnoreCase))
+                {
+                    await process.WaitForExitAsync();
+                    if (process.ExitCode != 0 && !IsGameBusy(game.Id) &&
+                        AppServices.Library.Current.FirstOrDefault(g => g.Id == game.Id && g.ExePath == game.ExePath) is { } current)
+                    {
+                        var failure = await StoreService.RepairModsAsync(current, new Progress<string>(s => StatusText = s));
+                        if (failure is not null) StatusText = failure.Message;
+                    }
+                    return;
+                }
+                await Task.Delay(500);
+            }
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            // A process can disappear before its path or exit code is available. Play checks again.
+        }
+        catch (Exception ex) { StatusText = Helpers.ScreenText.Clean(ex.Message); }
     }
 
     /// <summary>Saves the game's launch options (empty clears them).</summary>

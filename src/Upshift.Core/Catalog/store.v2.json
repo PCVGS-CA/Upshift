@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-02T18:00Z",
+  "updated": "2026-12-20T00:00Z",
   "notes": "The Upscaler Store for Upshift 1.8+ (store.json stays frozen for 1.7.0). Fetched from main like catalog.v2.json, used when newer than the built-in copy. Every entry is checked when loaded (StoreCatalog.Problems); one that breaks a rule is left out. Types: recipe, author-setup (Experimental only), user-supplied, app, driver-feature, link-only (no usable release yet), builtin. Recipe steps: download, extract (\"only\" limits what's unpacked), copy, rename, ini-set, user-file, requires, message. Paths: {GameFolder}, {OptiScalerFolder}, {UpshiftData}\\<entry id>. \"needs\": store:<id>, runtime:<id> (vcredist-x64, dotnet-desktop-<n>, reshade-addon only), driver:<vendor>>=<version>, sdk:<id>, user-file:<name>, game:<dlss-fg|dx12|dx11|vulkan|step:text>, os:<build>, gpu:<vendor>[/<generation>]; \"@gpu:…\" limits a need to some cards. \"verify\": {logs, success, errors[{text, says}]}. \"role\": driver-override / driver-scaling / whole-screen (used by \"Best option for this game\"). \"provides\": [\"upscaler\"|\"framegen\"] with \"select\": {kind: {label, ini[], options[{label, ini[]}]}}. \"games\": [{title, steam, gog, epic, exe}] makes it game-specific. Bump \"updated\" with every change.",
   "entries": [
     {
@@ -493,6 +493,60 @@
         "store:optiscaler",
         "game:step:Works only in the games on OptiPatcher's GameSupport list."
       ]
+    },
+    {
+      "id": "reframework",
+      "games": [
+        {"title": "Resident Evil 2", "exe": "re2.exe"},
+        {"title": "Resident Evil 3", "exe": "re3.exe"},
+        {"title": "Resident Evil 4", "exe": "re4.exe"},
+        {"title": "Resident Evil 7", "exe": "re7.exe"},
+        {"title": "Resident Evil 8", "exe": "re8.exe"},
+        {"title": "Resident Evil 9", "exe": "re9.exe"},
+        {"title": "Devil May Cry 5", "exe": "DevilMayCry5.exe"},
+        {"title": "Dragon's Dogma 2", "exe": "DD2.exe"},
+        {"title": "Monster Hunter Wilds", "exe": "MonsterHunterWilds.exe"},
+        {"title": "Monster Hunter Stories 3", "exe": "MHST3.exe"},
+        {"title": "PRAGMATA", "exe": "PRAGMATA.exe"}
+      ],
+      "name": "REFramework",
+      "author": "praydog",
+      "repo": "https://github.com/praydog/REFramework-nightly",
+      "license": "MIT",
+      "description": "Non-VR dinput8.dll for supported RE Engine games. Excludes old non-RT builds.",
+      "gpus": [],
+      "apis": [],
+      "status": "Experimental",
+      "type": "recipe",
+      "notes": "Close the game before installing. Only the unified DLL is installed.",
+      "recipe": [
+        {
+          "type": "requires",
+          "values": [
+            "Upshift 1.8"
+          ]
+        },
+        {
+          "type": "download",
+          "id": "mod",
+          "asset": "^REFramework\\.zip$",
+          "tag": "nightly-01476-726412df44fc5a24b30f6cc7b05512db272babef",
+          "sha256": "81f9555463b3337f20a812edc5240d99f52cb0993852796973cd41906f648391"
+        },
+        {
+          "type": "extract",
+          "from": "mod",
+          "only": [
+            "dinput8.dll"
+          ]
+        },
+        {
+          "type": "copy",
+          "from": "mod:dinput8.dll",
+          "to": "{GameFolder}\\dinput8.dll"
+        }
+      ],
+      "needs": []
     },
     {
       "id": "dittosr",
