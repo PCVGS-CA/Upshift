@@ -13,21 +13,35 @@ public sealed partial class MainWindow : Window
 {
     public MainWindow()
     {
+        bool black = AppServices.Settings.Current.BlackTheme;
+        if (black)
+        {
+            var resources = Application.Current.Resources;
+            resources["SubtleTextBrush"] = Ui.Brush("#B4B4B4");
+            resources["HairlineBrush"] = Ui.Brush("#3C3C3C");
+            resources["CardSurfaceBrush"] = Ui.Brush("#292929");
+            resources["CardBackgroundFillColorDefaultBrush"] = resources["CardSurfaceBrush"];
+            resources["CardStrokeColorDefaultBrush"] = resources["HairlineBrush"];
+            resources["UpshiftAccentBrush"] = Ui.Brush("#ECECEC");
+            resources["SystemAccentColorLight1"] = Ui.Brush("#B4B4B4").Color;
+            resources["SystemAccentColorLight2"] = Ui.Brush("#ECECEC").Color;
+            resources["SystemAccentColorLight3"] = Colors.White;
+        }
         InitializeComponent();
+        if (black)
+        {
+            RootGrid.RequestedTheme = ElementTheme.Dark;
+            RootGrid.Resources["NavigationViewContentBackground"] = Ui.Brush("#212121");
+            RootGrid.Background = Ui.Brush("#181818");
+        }
 
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
         var titleBar = AppWindow.TitleBar;
-        titleBar.PreferredTheme = TitleBarTheme.Light;
+        titleBar.PreferredTheme = black ? TitleBarTheme.Dark : TitleBarTheme.Light;
         titleBar.ButtonBackgroundColor = Colors.Transparent;
         titleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
-        titleBar.ButtonForegroundColor = ColorHelper.FromArgb(255, 0x1B, 0x1B, 0x1B);
-        titleBar.ButtonInactiveForegroundColor = ColorHelper.FromArgb(255, 0x8A, 0x8D, 0x93);
-        titleBar.ButtonHoverBackgroundColor = ColorHelper.FromArgb(255, 0xE6, 0xE8, 0xEB);
-        titleBar.ButtonHoverForegroundColor = ColorHelper.FromArgb(255, 0x1B, 0x1B, 0x1B);
-        titleBar.ButtonPressedBackgroundColor = ColorHelper.FromArgb(255, 0xD6, 0xD9, 0xDD);
-        titleBar.ButtonPressedForegroundColor = ColorHelper.FromArgb(255, 0x1B, 0x1B, 0x1B);
-        SystemBackdrop = new MicaBackdrop();
+        if (!black) SystemBackdrop = new MicaBackdrop();
         AppWindow.Resize(new SizeInt32(1440, 920));
 
         // Window and taskbar icon, and the logo in the title bar, from the Assets folder next to Upshift.exe.
@@ -164,7 +178,8 @@ public sealed partial class MainWindow : Window
         GpuNameText.Text = gpu?.Name ?? "Not detected";
         GpuGenText.Text = gpu?.Generation ?? "Unknown";
 
-        var (background, foreground) = Ui.VendorColors(gpu?.Vendor ?? Core.Models.GpuVendor.Unknown);
+        var (background, foreground) = RootGrid.RequestedTheme == ElementTheme.Dark
+            ? ("#363636", "#ECECEC") : Ui.VendorColors(gpu?.Vendor ?? Core.Models.GpuVendor.Unknown);
         GpuChip.Background = Ui.Brush(background);
         GpuGenText.Foreground = Ui.Brush(foreground);
         await ShowAmdnrNoteAsync();

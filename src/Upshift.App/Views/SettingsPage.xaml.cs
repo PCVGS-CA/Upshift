@@ -42,6 +42,19 @@ public sealed partial class SettingsPage : Page
         SteamGridDbKeyBox.Password = AppServices.Settings.Current.SteamGridDbKey ?? "";
         AutoCheckSwitch.IsOn = AppServices.Settings.Current.AutoCheckUpdates;
         AutoCheckSwitch.Toggled += AutoCheck_Toggled;
+        var blackTheme = new ToggleSwitch { IsOn = AppServices.Settings.Current.BlackTheme, OnContent = "On", OffContent = "Off" };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(blackTheme, "Black theme");
+        blackTheme.Toggled += (_, _) =>
+        {
+            var settings = AppServices.Settings.Current;
+            settings.BlackTheme = blackTheme.IsOn;
+            AppServices.Settings.Save(settings);
+        };
+        GeneralPanel.Children.Insert(1, new Helpers.SettingsCard
+        {
+            Header = "Black theme", Description = "Restart Upshift to apply the theme.",
+            Keywords = "appearance dark light", Action = blackTheme
+        });
         _loadingTestBuilds = true;
         RadeonOptiScalerSwitch.IsOn = AppServices.Settings.Current.UseOptiScalerOnRadeon;
         // Only for cards AMDNR supports; on every other card the setting changes nothing.
@@ -246,6 +259,7 @@ public sealed partial class SettingsPage : Page
         s.AutoCheckUpdates = fresh.AutoCheckUpdates;
         s.StartPage = fresh.StartPage;
         s.CatalogUrl = fresh.CatalogUrl;
+        s.BlackTheme = fresh.BlackTheme;
         s.MeasureHotkey = fresh.MeasureHotkey;
         s.MeasureSeconds = fresh.MeasureSeconds;
         s.MeasureOverlay = fresh.MeasureOverlay;
