@@ -931,7 +931,7 @@
     ]
   },
   "reEngine": {
-    "notes": "Capcom RE Engine games need REFramework before OptiScaler works (OptiScaler wiki, 'Capcom RE engine games': 'Capcom RE games in general require REFramework for Optiscaler to work'). Upshift recognises them by engineFiles next to the exe, not by name, and never downloads or installs REFramework. requiresReFramework (firm warning) and noWarning hold the OptiScaler wiki's titles; checked 2026-10-10: the RE 2/3/4/7/8 and Devil May Cry 5 pages need REFramework's pd-upscaler branch, the others say 'Requires REFramework'; Monster Hunter Rise's page says REFramework isn't required. Any other RE Engine game gets the softer warning. A store name may leave out the title's number ('Resident Evil Requiem'); that still matches. Capcom's REX engine (RE Engine's successor) has no game yet: re-check engineFiles when the first REX game ships.",
+    "notes": "Capcom RE Engine games need REFramework before OptiScaler works (OptiScaler wiki, 'Capcom RE engine games': 'Capcom RE games in general require REFramework for Optiscaler to work'). Upshift recognises them by engineFiles next to the exe, not by name. requiresReFramework (firm warning) and noWarning hold the OptiScaler wiki's titles; checked 2026-10-10: the RE 2/3/4/7/8 and Devil May Cry 5 pages need REFramework's pd-upscaler branch, the others say 'Requires REFramework'; Monster Hunter Rise's page says REFramework isn't required. Any other RE Engine game gets the softer warning. A store name may leave out the title's number ('Resident Evil Requiem'); that still matches. Capcom's REX engine (RE Engine's successor) has no game yet: re-check engineFiles when the first REX game ships.",
     "engineFiles": [
       "re_chunk_000.pak"
     ],

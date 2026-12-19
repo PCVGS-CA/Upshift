@@ -18,7 +18,7 @@ public enum ReFrameworkWarning
 /// <summary>
 /// Capcom RE Engine games need REFramework before OptiScaler works. Games are recognised by the engine's own files
 /// (catalog <c>reEngine.engineFiles</c>), not by name; the catalog's two lists from the OptiScaler wiki only decide
-/// how firm the warning is. Upshift never downloads, bundles or installs REFramework.
+/// how firm the warning is.
 /// <para>
 /// Capcom's REX engine is RE Engine's successor and no REX game has shipped yet. When the first one does, check
 /// whether it still has <c>re_chunk_000.pak</c> next to the exe (or what replaces it) and update engineFiles.
@@ -66,7 +66,7 @@ public static class ReEngineGames
         return (false, catalog is not null && Matches(game.Name, catalog.RequiresReFramework) ? ReFrameworkWarning.Confirmed : ReFrameworkWarning.Likely);
     }
 
-    /// <summary>Where to get REFramework: its own nightly releases (Upshift never downloads it).</summary>
+    /// <summary>Where to get REFramework: its own nightly releases.</summary>
     public const string DownloadPage = "https://github.com/praydog/REFramework-nightly/releases";
 
     /// <summary>One of the engine's files is next to the exe.</summary>

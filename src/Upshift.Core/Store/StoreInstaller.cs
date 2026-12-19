@@ -153,7 +153,7 @@ public static partial class OptiScalerInstaller
                     return $"Needs a {value.Replace("|", " or ")} game.";
             }
         }
-        return null;
+        return ModRepair.Requirement(entry, target);
     }
 
     // ---------------- add ----------------
@@ -414,6 +414,11 @@ public static partial class OptiScalerInstaller
             return;
         }
 
+        if (entry.Id == "reframework")
+        {
+            if (File.Exists(to)) throw new IOException("The REFramework destination is already occupied.");
+            ModRepair.CheckFile(entry.Id, from);
+        }
         var relative = Path.GetRelativePath(target, to);
         if (installed.Files.Any(f => f.Path.Equals(relative, StringComparison.OrdinalIgnoreCase)))
             throw new InvalidOperationException($"{entry.Name}'s recipe writes {relative} twice.");

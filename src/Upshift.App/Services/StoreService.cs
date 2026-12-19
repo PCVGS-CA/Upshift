@@ -60,6 +60,7 @@ public static class StoreService
         if (!entry.Installable) return "Nothing is installed for this one.";
         if (game.HasAntiCheat) return "Not for games with anti-cheat.";
         if (game.TargetDir is null) return "The game's folder isn't known.";
+        if (entry.Id == "reframework" && game.Is64Bit == false) return "Requires a 64-bit game.";
         if (entry.Type == StoreTypes.AuthorSetup && AuthorSetup.Blocked(AppServices.DataDir).TryGetValue(entry.Id, out var why))
             return $"Can't be managed safely on this PC: {why}";
         if (!StoreCatalog.FitsGpu(entry, AppServices.Gpu)) return "Not for this graphics card.";
@@ -71,6 +72,50 @@ public static class StoreService
         game.TargetDir is { } dir ? OptiScalerInstaller.ReadStoreRecord(dir).Entries : Array.Empty<StoreInstalled>();
 
     public static StoreInstalled? InGame(GameInfo game, string entryId) => InGame(game).FirstOrDefault(e => e.EntryId == entryId);
+
+    // Unattended downloads must use the shipped recipes, even when a newer store is cached.
+    private static readonly Lazy<StoreCatalog> RepairCatalog = new(StoreCatalog.LoadBuiltIn);
+
+    public static async Task<InstallResult?> RepairModsAsync(GameInfo game, IProgress<string> progress)
+    {
+        if (!AppServices.Settings.Current.RepairGameMods || AppServices.PretendGpu is not null ||
+            Core.Launch.GameLauncher.IsElevated() || game.HasAntiCheat || game.Is64Bit == false ||
+            game.TargetDir is not { } dir || !File.Exists(game.ExePath) || ForeignSetups.Blocker(dir) is not null) return null;
+
+        if (!string.Equals(Path.GetDirectoryName(game.ExePath), dir, StringComparison.OrdinalIgnoreCase)) return null;
+        if (OptiScalerInstaller.ReadManifest(dir) is { Version: { } version } manifest &&
+            ModRepair.MissingProxy(manifest, dir) is not null &&
+            AppServices.BuiltInCatalog.Components.Concat(AppServices.BuiltInCatalog.TestBuilds)
+                .FirstOrDefault(c => c.Id == manifest.ComponentId && c.Id is "optiscaler" or "optiscaler-nightly") is { } component &&
+            (version == component.PinnedVersion || (component.Id == "optiscaler-nightly" && version.StartsWith("nightly-", StringComparison.Ordinal)
+                && DateTime.TryParseExact(version[8..], "yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out _))))
+        {
+            var repair = await GameUpdates.RunExclusiveAsync(game, async () =>
+            {
+                var release = await AppServices.Components.EnsureAsync(component, version, progress, CancellationToken.None);
+                await Task.Run(() => ModRepair.RestoreProxy(Path.Combine(release.Folder, "OptiScaler.dll"), dir, manifest));
+                progress.Report($"Restored {manifest.ProxyName}.");
+                return new InstallResult { Success = true };
+            });
+            if (!repair.Success) return repair;
+        }
+
+        foreach (var (entry, path) in ModRepair.Missing(game, RepairCatalog.Value, AppServices.BuiltInCatalog.ReEngine))
+        {
+            if (entry.Id == "mfg-unlocker" && game.HasOptiScaler) continue;
+            progress.Report($"Restoring {entry.Name}...");
+            var result = path is null ? await AddAsync(entry, game, progress)
+                : await GameUpdates.RunExclusiveAsync(game, async () =>
+                {
+                    var (sources, _, _) = await EnsureAsync(entry, null, progress);
+                    await Task.Run(() => ModRepair.Restore(entry, sources["mod"], game.TargetDir!, path));
+                    return new InstallResult { Success = true };
+                });
+            if (!result.Success) return result;
+            progress.Report($"{entry.Name} restored.");
+        }
+        return null;
+    }
 
     // ---------------- downloads ----------------
 
