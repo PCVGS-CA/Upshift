@@ -42,7 +42,8 @@ public sealed class StoreInGameView : CardPart
             row.Children.Add(Text($"{installed.Name} {installed.Version}{date}" + (StoreService.IsHeld(card.Info, installed.EntryId) ? " · kept on this version" : ""), bold: true));
             if (installed.Message is { Length: > 0 } message) row.Children.Add(Text(message, subtle: true));
             if (installed.Proxy is { } proxy) row.Children.Add(Text($"Loads as {proxy}.", subtle: true));
-            if (installed.EntryId == StoreCatalog.NvidiaBundleEntry && card.Info.TargetDir is { } sm86Dir) row.Children.Add(Sm86Settings(card, sm86Dir));
+            if (AddonSettingsList.For(installed.EntryId) is { } addonSettings && card.Info.TargetDir is { } addonDir)
+                row.Children.Add(AddonSettingsPanel(installed.EntryId, addonSettings, addonDir));
             // "Did it work?": its log after the game ran, a known error in plain words, or that it's running.
             if (entry?.Verify is not null && card.Info.TargetDir is { } dir)
             {
@@ -91,19 +92,18 @@ public sealed class StoreInGameView : CardPart
     }
 
     /// <summary>
-    /// dlssg_for_sm86's own settings, in its dlssg_sm86.ini next to the game's exe (keys and values from the file it ships):
-    /// [DLSSG] Preset (A default, B UI recomposition, C FG Lite), [DLSSG] Optimized (0 stock … 3 max lossy speed, 1 default),
-    /// [SuperResolution] Mode (Off default, Auto-INT8 = its INT8 "Precision" tier). Read at game start, so they apply next launch.
+    /// An add-on's own settings (dlssg_for_sm86's dlssg_sm86.ini, OtterRR's OtterRR.ini), next to the game's exe; keys and values
+    /// from the file each project ships (Core/Store/Sm86.cs). A value set by hand is shown as it is.
     /// </summary>
-    private FrameworkElement Sm86Settings(ViewModels.GameCardViewModel card, string dir)
+    private FrameworkElement AddonSettingsPanel(string entryId, AddonSettings settings, string dir)
     {
         var panel = new StackPanel { Spacing = 6, Margin = new Thickness(0, 4, 0, 0) };
-        var path = Path.Combine(dir, Sm86.IniName);
-        if (!File.Exists(path)) { panel.Children.Add(Text($"{Sm86.IniName} isn't in the game folder.", subtle: true)); return panel; }
+        var path = Path.Combine(dir, settings.IniName);
+        if (!File.Exists(path)) { panel.Children.Add(Text($"{settings.IniName} isn't in the game folder.", subtle: true)); return panel; }
         IniFile ini;
         try { ini = IniFile.Load(path); }
         catch (IOException ex) { panel.Children.Add(Text(Helpers.ScreenText.Clean(ex.Message), subtle: true)); return panel; }
-        foreach (var setting in Sm86.Settings)
+        foreach (var setting in settings.Settings)
         {
             var box = new ComboBox { Header = setting.Label, MinWidth = 260 };
             AutomationProperties.SetName(box, setting.Label);
@@ -128,10 +128,13 @@ public sealed class StoreInGameView : CardPart
             };
             panel.Children.Add(box);
         }
-        panel.Children.Add(Text("Changes apply the next time the game starts. Turn on DLSS Frame Generation in the game's menu.", subtle: true));
-        var measure = new HyperlinkButton { Content = "Compare with FSR or XeSS frame generation: Measure", Padding = new Thickness(0) };
-        measure.Click += (_, _) => ShowGameTab?.Invoke("performance");
-        panel.Children.Add(measure);
+        panel.Children.Add(Text(settings.Note, subtle: true));
+        if (entryId == StoreCatalog.NvidiaBundleEntry)
+        {
+            var measure = new HyperlinkButton { Content = "Compare with FSR or XeSS frame generation: Measure", Padding = new Thickness(0) };
+            measure.Click += (_, _) => ShowGameTab?.Invoke("performance");
+            panel.Children.Add(measure);
+        }
         return panel;
     }
 

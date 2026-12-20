@@ -10,6 +10,11 @@ DLSS Frame Generation for RTX 30 and RTX 20 cards, from the Upscaler Store.
 
 - dlssg_for_sm86 (by sdli1995) in the Upscaler Store: DLSS Frame Generation (2X–4X) on RTX 30 (tested) and RTX 20 (experimental) cards in DirectX 12 games, added to a game in one click from its official GitHub release. It loads as version.dll, or the next free name when the game already has one. Its frame generation preset, optimized kernels and INT8 super resolution can be set on the game's page. Not in games that have Upshift's OptiScaler.
 - Store add-ons whose author's release is gone say "No longer available from its author"; games that have them keep working.
+- OtterRR (by TheAutomatic, based on OpenRR) in the Upscaler Store: DLSS Ray Reconstruction on Radeon RX 9000 (tested) and RX 7000 (experimental) as an OptiScaler plugin, in one click on games with an OptiScaler test build. It uses the game's own nvngx_dlssd.dll when it has a supported version, or yours. Its mode and preset can be set on the game's page. On Radeon it keeps OptiScaler available for the games you pick, as HelixSR does.
+
+### Fixes
+
+- Removing one Store add-on no longer takes out a folder or an OptiScaler.ini setting that another add-on in the same game still uses (OptiPatcher and OtterRR share OptiScaler's plugins folder).
 
 ## [1.8.1] - 2026-12-02
 

@@ -171,7 +171,8 @@ public sealed class StoreCatalog
         if (e.Verify is not null && !e.Installable) p.Add("only entries that go into games have a verify");
         foreach (var kind in e.Provides ?? new())
         {
-            if (!StoreGames.ProvideKinds.Contains(kind)) p.Add($"unknown provides \"{kind}\" (upscaler or framegen)");
+            if (!StoreGames.ProvideKinds.Contains(kind)) p.Add($"unknown provides \"{kind}\" (upscaler, framegen or denoiser)");
+            else if (!StoreGames.SelectedKinds.Contains(kind)) { }
             // An entry that can't be with OptiScaler (game:no-optiscaler) provides its own choice, not an OptiScaler.ini one.
             else if (!(e.Needs ?? new()).Contains("game:no-optiscaler")
                      && (e.Select is null || !e.Select.TryGetValue(kind, out var sel) || string.IsNullOrWhiteSpace(sel.Label) || sel.Ini.Count == 0))
@@ -293,6 +294,7 @@ public sealed class StoreCatalog
                     foreach (var only in s.Only ?? new()) if (!SafeRelative(only.TrimEnd('/'))) yield return $"{at}: \"{only}\" isn't a path inside the archive";
                     break;
                 case "user-file":
+                    foreach (var v in s.Versions ?? new()) if (!Regex.IsMatch(v, @"^\d+\.\d+\.\d+\.\d+$")) yield return $"{at}: \"{v}\" isn't a file version like 310.9.1.0";
                     if (string.IsNullOrWhiteSpace(s.FileName) || s.FileName.IndexOfAny(new[] { '\\', '/', ':' }) >= 0 || s.FileName.Contains("..") || s.FileName.Contains('{'))
                         yield return $"{at}: needs a plain file name";
                     if (!UnderRoot(s.To, e.Id, gameOnly: true)) yield return $"{at}: the file goes only into {{GameFolder}} or {{OptiScalerFolder}}";
@@ -311,6 +313,7 @@ public sealed class StoreCatalog
                     if (!UnderRoot(s.To, e.Id, gameOnly: false)) yield return $"{at}: copies only into {{GameFolder}}, {{OptiScalerFolder}} or {{UpshiftData}}\\{e.Id}";
                     else copied.Add(s.To!);
                     foreach (var keep in s.Keep ?? new()) if (!SafeRelative(keep)) yield return $"{at}: \"{keep}\" isn't a path inside the copy";
+                    foreach (var f in s.Fresh ?? new()) if (!f.EndsWith('/') || !SafeRelative(f.TrimEnd('/'))) yield return $"{at}: \"{f}\" isn't a folder (ending in \"/\") inside the copy";
                     break;
                 case "rename":
                     if (s.File is null || !UnderRoot(s.File, e.Id, gameOnly: false) || !copied.Any(c => s.File.Equals(c, StringComparison.OrdinalIgnoreCase)

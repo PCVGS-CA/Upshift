@@ -8,7 +8,7 @@ using Upshift.Core.Store;
 
 namespace Upshift.Core.Advice;
 
-public enum OptionKind { Amdnr, GameOwn, UpdateFiles, DriverOverride, OptiScaler, HelixSr, GameMod, EngineUnlock, WholeScreen, DriverScaling }
+public enum OptionKind { Amdnr, GameOwn, UpdateFiles, DriverOverride, OptiScaler, HelixSr, Denoiser, GameMod, EngineUnlock, WholeScreen, DriverScaling }
 
 /// <summary>A button on an option: what it says, and what it does (the page decides how: "update-files", "optiscaler", "store:&lt;id&gt;", "unlock:&lt;id&gt;").</summary>
 public sealed record OptionAction(string Label, string Action);
@@ -146,6 +146,11 @@ public static class BestOption
         if (otherUpdates.Count > 0 && (whyNot is not null || native is not null))
             options.Add(new GameOption(OptionKind.UpdateFiles, $"Update its {string.Join(" and ", otherUpdates)} files",
                 "Newer versions of files the game ships, for when you pick them in its menu.", new[] { new OptionAction("Update them", "update-files") }));
+
+        // Store add-ons that bring ray reconstruction to this card (OtterRR on Radeon), in games that have DLSS Ray Reconstruction.
+        if (i.AntiCheat is false && Has(i, "DLSS", "Ray Reconstruction"))
+            foreach (var denoiser in i.Store.Where(e => e.Provides?.Contains("denoiser") == true && StoreCatalog.FitsGpu(e, i.Gpu) && StoreCatalog.FitsApi(e, i.Api)))
+                options.Add(new GameOption(OptionKind.Denoiser, denoiser.Name, denoiser.Description, new[] { new OptionAction("Open in the Store", "store:" + denoiser.Id) }));
 
         // (c) Mods made for this game, (d) engine unlocks.
         foreach (var mod in i.GameMods)

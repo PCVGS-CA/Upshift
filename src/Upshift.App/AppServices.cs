@@ -127,6 +127,23 @@ public static class AppServices
     /// <summary>HelixSR 3 is set up: then OptiScaler and HelixSR stay available on AMDNR cards, for the games the user picks.</summary>
     public static bool HelixSr3SetUp => Core.Install.HelixSr3.Installed(DataDir) is not null;
 
+    /// <summary>
+    /// OtterRR (an OptiScaler plugin for Radeon) is downloaded or in a game: like HelixSR, OptiScaler and its settings then stay
+    /// available on AMDNR cards for the games the user picks. AMDNR stays the suggestion.
+    /// </summary>
+    public static bool OtterRrWanted
+    {
+        get
+        {
+            try
+            {
+                return Services.StoreService.Store.Find(Core.Store.OtterRr.EntryId) is { } otter
+                       && (Services.StoreService.Downloaded(otter) || Services.StoreService.Games(otter.Id).Count > 0);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException) { return false; }
+        }
+    }
+
     /// <summary>Raised when the card the DLSS 5 screens describe changes (detected, or a pretend one set), so they redraw.</summary>
     public static event Action? EffectiveGpuChanged;
 

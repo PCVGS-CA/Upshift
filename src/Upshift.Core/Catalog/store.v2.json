@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-05T18:00Z",
+  "updated": "2026-12-20T18:00Z",
   "notes": "The Upscaler Store for Upshift 1.8+ (store.json stays frozen for 1.7.0). Fetched from main like catalog.v2.json, used when newer than the built-in copy. Every entry is checked when loaded (StoreCatalog.Problems); one that breaks a rule is left out. Types: recipe, author-setup (Experimental only), user-supplied, app, driver-feature, link-only (no usable release yet), builtin. Recipe steps: download, extract (\"only\" limits what's unpacked), copy, rename, ini-set, user-file, requires, message. Paths: {GameFolder}, {OptiScalerFolder}, {UpshiftData}\\<entry id>. \"needs\": store:<id>, runtime:<id> (vcredist-x64, dotnet-desktop-<n>, reshade-addon only), driver:<vendor>>=<version>, sdk:<id>, user-file:<name>, game:<dlss-fg|dx12|dx11|vulkan|step:text>, os:<build>, gpu:<vendor>[/<generation>]; \"@gpu:…\" limits a need to some cards. \"verify\": {logs, success, errors[{text, says}]}. \"role\": driver-override / driver-scaling / whole-screen (used by \"Best option for this game\"). \"provides\": [\"upscaler\"|\"framegen\"] with \"select\": {kind: {label, ini[], options[{label, ini[]}]}}. \"games\": [{title, steam, gog, epic, exe}] makes it game-specific. Bump \"updated\" with every change.",
   "entries": [
     {
@@ -418,6 +418,116 @@
         {
           "type": "message",
           "text": "Turn on DLSS Frame Generation in the game's menu. Measure (Performance tab) compares it with FSR or XeSS frame generation."
+        }
+      ]
+    },
+    {
+      "id": "otterrr",
+      "name": "OtterRR",
+      "author": "TheAutomatic",
+      "repo": "https://github.com/TheAutomatic/OtterRR",
+      "license": "PolyForm Noncommercial 1.0.0",
+      "description": "DLSS Ray Reconstruction (AI ray-tracing denoiser) on Radeon, as an OptiScaler plugin.",
+      "gpus": [
+        {
+          "vendor": "amd",
+          "generations": [
+            "RDNA 4"
+          ],
+          "level": "Tested"
+        },
+        {
+          "vendor": "amd",
+          "generations": [
+            "RDNA 3",
+            "RDNA 3 integrated",
+            "RDNA 3.5 integrated"
+          ],
+          "level": "Experimental"
+        }
+      ],
+      "apis": [
+        "DX12",
+        "Vulkan"
+      ],
+      "status": "Beta",
+      "type": "recipe",
+      "notes": "OtterRR (formerly OpenRR-ASI) by TheAutomatic, github.com/TheAutomatic/OtterRR, free for noncommercial use under PolyForm Noncommercial 1.0.0. Based on OpenRR by Matheus Ferreira / OpenNR (github.com/OpenNeuralRendering/OpenRR, MIT) and DLSSNR-AMD by mochizuki0323 (MIT); its NOTICE and licence files go into the game with it. It ships no NVIDIA files: it reads your own nvngx_dlssd.dll (310.9.1.0 or 310.9.16.0), and the game's own copy is used when it has one. Needs an OptiScaler test build (nightly v0.10+).",
+      "provides": [
+        "denoiser"
+      ],
+      "needs": [
+        "store:optiscaler-test-builds",
+        "game:dx12|vulkan",
+        "gpu:amd/RDNA 4|RDNA 3|RDNA 3 integrated|RDNA 3.5 integrated",
+        "user-file:nvngx_dlssd.dll",
+        "game:step:Turn on DLSS Ray Reconstruction (or path tracing / ray tracing) in the game's menu."
+      ],
+      "recipe": [
+        {
+          "type": "requires",
+          "values": [
+            "OptiScaler test build",
+            "DX12|Vulkan"
+          ]
+        },
+        {
+          "type": "download",
+          "id": "pkg",
+          "asset": "^OtterRR-v[\\d.]+(-[A-Za-z0-9.]+)?(-OptiScaler)?\\.zip$",
+          "tag": "latest",
+          "sha256File": true
+        },
+        {
+          "type": "extract",
+          "from": "pkg"
+        },
+        {
+          "type": "copy",
+          "from": "pkg:OtterRR.ini",
+          "to": "{GameFolder}\\OtterRR.ini",
+          "keep": [
+            "OtterRR.ini"
+          ]
+        },
+        {
+          "type": "copy",
+          "from": "pkg:OptiScaler/plugins/OtterRR.asi",
+          "to": "{OptiScalerFolder}\\plugins\\OtterRR.asi"
+        },
+        {
+          "type": "copy",
+          "from": "pkg:OtterRR",
+          "to": "{GameFolder}\\OtterRR",
+          "fresh": [
+            "patches/",
+            "shaders/",
+            "shaders-gfx11/",
+            "aco/"
+          ]
+        },
+        {
+          "type": "ini-set",
+          "file": "{GameFolder}\\OptiScaler.ini",
+          "section": "Plugins",
+          "key": "LoadAsiPlugins",
+          "value": "true"
+        },
+        {
+          "type": "user-file",
+          "fileName": "nvngx_dlssd.dll",
+          "to": "{GameFolder}\\OtterRR",
+          "signer": "nvidia",
+          "versions": [
+            "310.9.1.0",
+            "310.9.16.0"
+          ],
+          "findInGame": true,
+          "link": "https://github.com/TheAutomatic/OtterRR#2--%E5%AE%89%E8%A3%85%E4%B8%8E%E5%8D%87%E7%BA%A7"
+        },
+        {
+          "type": "message",
+          "text": "Turn on DLSS Ray Reconstruction (or path tracing / ray tracing) in the game's menu. The first seconds won't be denoised while shaders build."
         }
       ]
     },

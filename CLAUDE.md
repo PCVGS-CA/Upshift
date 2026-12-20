@@ -1434,6 +1434,33 @@ errors and no warnings.
     GitHub pre-release in the beta channel, not Latest (1.8.1 copies never see it). Branch `beta` fast-forwarded to it (betas read
     catalog.v2.json from there); main untouched at 1.8.1.
 
+- **1.9.0-beta.1.test.1 (2026-12-20), not released: OtterRR.** Package in `releases\1.9.0-beta.1.test.1` (beta channel test build).
+  - Source (checked 2026-12-20): github.com/TheAutomatic/OtterRR (default branch `asi-plugin`), newest regular release v2.0.1
+    `OtterRR-v2.0.1.zip` (30 MB, digest d6981b1c…a6d7, equal to its `.sha256` asset); earlier assets are `…-OptiScaler.zip`. Licence
+    PolyForm Noncommercial 1.0.0 (README + NOTICE "Required Notice:" lines: keep TheAutomatic, OpenRR/Matheus Ferreira, DLSSNR-AMD
+    credits; its NOTICE/LICENSE files go into the game). Ships no NVIDIA files; reads nvngx_dlssd.dll 310.9.1.0 / 310.9.16.0 from the
+    game root or `OtterRR\`. Needs official OptiScaler nightly v0.10+ and `[Plugins] LoadAsiPlugins=true`.
+  - store.v2.json entry `otterrr` (31 entries, `updated` 2026-12-20T18:00Z): requires test build + DX12|Vulkan; download with new
+    `sha256File` (StoreService.CheckSha256FileAsync: the `<asset>.sha256` must equal GitHub's digest); copies OtterRR.ini (keep),
+    `{OptiScalerFolder}\plugins\OtterRR.asi`, `OtterRR\` (new copy field `fresh`: patches/, shaders/, shaders-gfx11/, aco/ cleared on
+    a version change, per its README); ini-set LoadAsiPlugins; user-file nvngx_dlssd.dll (new `versions`, signer nvidia, new
+    `findInGame`: `OptiScalerInstaller.GameHasUserFile` = the game's own copy in the game root or OtterRR\ is used in place;
+    `StoreService.FindUserFileInGame` = a copy elsewhere in the game is copied in; `UserFileReady`); provides `denoiser` (new kind,
+    no select needed; older copies reject the entry). Levels: RDNA 4 Tested, RDNA 3 / 3 integrated / 3.5 integrated Experimental.
+  - Game page: `Core/Store/Sm86.cs` now has `AddonSettingsList` + `OtterRr` ([OtterRR] Mode standard/fidelity, Preset full/quality/
+    balanced/performance/ultra_performance/v2_experimental, from the shipped ini; OtterRR hot-reloads its ini).
+  - Radeon: `AppServices.OtterRrWanted` (downloaded or in a game) keeps OptiScaler's install available on AMDNR cards, like HelixSR.
+    BestOption: `OptionKind.Denoiser` for Store entries providing "denoiser" in games with DLSS Ray Reconstruction.
+  - **Fixed:** removing a Store add-on deleted a folder it made even when another add-on's recorded files were inside (OptiPatcher +
+    OtterRR share `OptiScaler\plugins`), and put back an OptiScaler.ini key another add-on still set. Now shared files stay, the folder
+    passes to the add-on still using it, and a shared key's original value passes to it (`StoreRemoveEntry`).
+  - Tested: harness t13 33/33 (real v2.0.1 + its .sha256, real nightly OptiScaler in a throwaway game, the game's own nvngx_dlssd.dll
+    310.9.1 from NVIDIA's GitHub via Upshift's DLSS update path, add, settings defaults and values from the shipped ini, upgrade clears
+    patches/shaders and keeps ini edits + own files, OptiPatcher both orders, exact remove, the user's copy into OtterRR\, wrong
+    version refused, 0.9.4 refused); the Store detail in the app (RX 9070 XT). Not tested: a real ray-traced game, the in-game
+    settings panel in the app, finding the DLL in a game's sub-folder in the app, the Overview's denoiser option. The scratchpad was
+    pruned between sessions: t10–t12 sources are gone (bins only), so they weren't re-run.
+
 ## Next
 
 1. **DLSS 5 follow-ups:**

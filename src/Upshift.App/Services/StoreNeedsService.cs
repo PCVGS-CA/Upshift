@@ -62,8 +62,12 @@ public static class StoreNeedsService
         AppServices.OptiScaler.PinnedVersion is { } v && AppServices.Components.TryGetCached(AppServices.OptiScaler, v) is not null, "Download", "optiscaler-download", true);
 
     private static Check UserFile(StoreEntry e, RecipeStep step) =>
-        new(step.Optional ? $"Your {step.FileName} (optional)" : $"Your {step.FileName} chosen", StoreService.UserFileFor(e, step) is not null,
-            "Choose file", "user-file:" + step.FileName, false, Blocking: !step.Optional);
+        step.FindInGame && StoreService.UserFileFor(e, step) is null
+            // Checked per game: the game's own copy is used when it has one of the accepted versions.
+            ? new($"Your {step.FileName}{(step.Versions is { Count: > 0 } v ? " " + string.Join(" or ", v) : "")}: the game's own copy is used when it has one (checked per game); or choose yours",
+                false, "Choose file", "user-file:" + step.FileName, false, Blocking: false, PerGame: true)
+            : new(step.Optional ? $"Your {step.FileName} (optional)" : $"Your {step.FileName} chosen", StoreService.UserFileFor(e, step) is not null,
+                "Choose file", "user-file:" + step.FileName, false, Blocking: !step.Optional);
 
     private static Check? CheckFor(StoreEntry e, StoreNeed need)
     {

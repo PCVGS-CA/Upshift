@@ -106,6 +106,15 @@ public sealed class RecipeStep
     public string? To { get; set; }
     /// <summary>copy: files (relative to To) the user may edit; on a version change their edited copy is kept.</summary>
     public List<string>? Keep { get; set; }
+    /// <summary>copy of a folder: sub-folders (ending in "/") cleared on a version change, so nothing of the old version stays there
+    /// (OtterRR's README: clear patches/ and shaders/ before an upgrade). Files the add-on wrote elsewhere in the folder are kept.</summary>
+    public List<string>? Fresh { get; set; }
+    /// <summary>user-file: the file versions the project accepts ("310.9.1.0"), checked besides the signer.</summary>
+    public List<string>? Versions { get; set; }
+    /// <summary>user-file: the game's own copy is used when it's in the game folder or the step's folder already and passes the checks.</summary>
+    public bool FindInGame { get; set; }
+    /// <summary>download: the release also has "&lt;asset&gt;.sha256"; its hash must equal GitHub's digest, or nothing is used.</summary>
+    public bool Sha256File { get; set; }
     /// <summary>
     /// proxy: the loader DLLs to try, in order (paths inside the extracted download, e.g. "version.dll", "alternatives/winmm.dll").
     /// The first whose file name isn't in the target folder yet is copied there; the name used is recorded.
@@ -307,5 +316,7 @@ public static class StoreGames
             || (g.Exe is not null && exe is not null && g.Exe.Equals(exe, StringComparison.OrdinalIgnoreCase)));
     }
 
-    public static readonly string[] ProvideKinds = { "upscaler", "framegen" };
+    public static readonly string[] ProvideKinds = { "upscaler", "framegen", "denoiser" };
+    /// <summary>Kinds chosen in OptiScaler.ini through the game's dropdowns (they need a select); a denoiser is OptiScaler's own RR choice.</summary>
+    public static readonly string[] SelectedKinds = { "upscaler", "framegen" };
 }

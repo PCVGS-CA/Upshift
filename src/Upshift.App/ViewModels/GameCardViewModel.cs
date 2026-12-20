@@ -154,7 +154,7 @@ public sealed partial class GameCardViewModel : ObservableObject
         ForeignSetup = Core.Store.ForeignSetups.Find(info.TargetDir) is { Count: > 0 } foreign ? foreign : null;
         // On a Radeon card AMDNR supports, AMDNR is the route: OptiScaler's install is hidden (unless HelixSR is set up, or the
         // user asked for OptiScaler in Settings). Games that already have Upshift's OptiScaler keep it as it is.
-        HiddenForAmdnr = !IsInstalledByUs && AppServices.AmdnrActive && !AppServices.HelixSr3SetUp;
+        HiddenForAmdnr = !IsInstalledByUs && AppServices.AmdnrActive && !AppServices.HelixSr3SetUp && !AppServices.OtterRrWanted;
         CanInstall = !info.HasAntiCheat && info.TargetDir is not null && !IsInstalledByUs && info.Is64Bit != false && ForeignSetup is null && !HiddenForAmdnr;
         // The key for OptiScaler's in-game menu, shown under Play (the game's own ShortcutKey, else Insert).
         MenuKeyText = IsInstalledByUs && File.Exists(IniPath)

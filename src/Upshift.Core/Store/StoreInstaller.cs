@@ -88,6 +88,13 @@ public static partial class OptiScalerInstaller
     {
         if (!File.Exists(path)) return $"{step.FileName} wasn't found.";
         if (!Path.GetFileName(path).Equals(step.FileName, StringComparison.OrdinalIgnoreCase)) return $"Choose a file called {step.FileName}.";
+        if (step.Versions is { Count: > 0 } versions)
+        {
+            var info = System.Diagnostics.FileVersionInfo.GetVersionInfo(path);
+            var version = $"{info.FileMajorPart}.{info.FileMinorPart}.{info.FileBuildPart}.{info.FilePrivatePart}";
+            if (!versions.Contains(version))
+                return $"This {step.FileName} is version {version}; it has to be {string.Join(" or ", versions)}.";
+        }
         var hashes = step.Sha256s ?? new();
         if (hashes.Count == 0 && step.Signer is null) return null;
         if (hashes.Count > 0 && hashes.Contains(Sha256(path), StringComparer.OrdinalIgnoreCase)) return null;
@@ -95,6 +102,23 @@ public static partial class OptiScalerInstaller
         return step.Signer is null
             ? $"This {step.FileName} isn't one of the copies the project lists (SHA-256 differs)."
             : $"This {step.FileName} isn't signed by {VendorName(step.Signer)} and isn't one of the copies the project lists.";
+    }
+
+    /// <summary>
+    /// A user-file step's file that the game already has where the add-on reads it (the game folder, or the step's folder),
+    /// passing the step's checks; null when there's none.
+    /// </summary>
+    public static string? GameHasUserFile(StoreEntry entry, RecipeStep step, string target, string dataDir, StoreContext? context)
+    {
+        var places = new Places(target, dataDir, entry.Id, ReadManifest(target)?.ProxyName);
+        string? stepDir;
+        try { stepDir = places.Resolve(step.To!); } catch (InvalidOperationException) { stepDir = null; }
+        foreach (var dir in new[] { target, stepDir }.OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            var path = Path.Combine(dir, step.FileName!);
+            if (File.Exists(path) && UserFileProblem(step, path) is null) return path;
+        }
+        return null;
     }
 
     public static string StoreRecordPath(string target) => Path.Combine(target, StateFolder, StoreRecordName);
@@ -183,6 +207,8 @@ public static partial class OptiScalerInstaller
             if (!plan.StoreUserFiles.TryGetValue(step.FileName!, out var chosen))
             {
                 if (step.Optional) continue;
+                // The game's own copy, already where the add-on reads it, is used as it is.
+                if (step.FindInGame && GameHasUserFile(entry, step, target, dataDir, plan.StoreContext) is not null) continue;
                 return Refuse(log, $"Choose your {step.FileName} first.");
             }
             if (!IsUnder(chosen, dataDir)) return Refuse(log, $"Your {step.FileName} isn't in Upshift's folder.");
@@ -204,6 +230,7 @@ public static partial class OptiScalerInstaller
             foreach (var keep in KeepPaths(old, target))
                 if (File.Exists(Path.Combine(target, keep.Path)) && Sha256(Path.Combine(target, keep.Path)) != keep.Sha256)
                     carry[keep.Path] = File.ReadAllBytes(Path.Combine(target, keep.Path));
+            var fresh = FreshPaths(old, target);
             foreach (var folder in old.Folders)
             {
                 var dir = Path.Combine(target, folder);
@@ -211,6 +238,8 @@ public static partial class OptiScalerInstaller
                 foreach (var file in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories))
                 {
                     var rel = Path.GetRelativePath(target, file);
+                    // A copy step's "fresh" sub-folders start empty in the new version (nothing of the old one stays there).
+                    if (fresh.Any(f => rel.StartsWith(f, StringComparison.OrdinalIgnoreCase))) continue;
                     if (!old.Files.Any(f => f.Path.Equals(rel, StringComparison.OrdinalIgnoreCase)) && !carry.ContainsKey(rel))
                         carry[rel] = File.ReadAllBytes(file);   // written by the add-on itself (logs)
                 }
@@ -348,6 +377,23 @@ public static partial class OptiScalerInstaller
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log.Write($"  could not fully put back the records: {e.Message}"); }
             return new InstallResult { Message = $"{entry.Name} couldn't be added: {ex.Message}" + (old is null ? "" : " The previous version was taken out; add it again from the Store.") };
         }
+    }
+
+    /// <summary>The "fresh" sub-folders of the old version's copy steps, relative to the game folder, each ending in "\\".</summary>
+    private static List<string> FreshPaths(StoreInstalled old, string target)
+    {
+        var list = new List<string>();
+        if (old.Entry?.Recipe is not { } recipe) return list;
+        var places = new Places(target, "", old.EntryId, null);
+        foreach (var step in recipe.Where(s => s.Type == "copy" && s.Fresh is { Count: > 0 }))
+        {
+            string to;
+            try { to = places.Resolve(step.To!); } catch (InvalidOperationException) { continue; }
+            if (!IsUnder(to, target)) continue;
+            foreach (var f in step.Fresh!)
+                list.Add(Path.GetRelativePath(target, Path.Combine(to, f.Replace('/', '\\').TrimEnd('\\'))) + "\\");
+        }
+        return list;
     }
 
     private static IEnumerable<StoreFileRecord> KeepPaths(StoreInstalled old, string target)
@@ -607,13 +653,37 @@ public static partial class OptiScalerInstaller
         var manifest = ReadManifest(target);
 
         // Inis first (they may sit in folders that go next): byte for byte when untouched since, else key by key.
+        // A key another add-on in this game also sets (OptiPatcher and OtterRR both turn LoadAsiPlugins on) stays as it is;
+        // that add-on takes over its original value, so the last one out puts it back.
+        var others = ReadStoreRecord(target).Entries.Where(e => e.EntryId != installed.EntryId).ToList();
+        var othersChanged = false;
         foreach (var ini in Enumerable.Reverse(installed.Inis).ToList())
         {
             var path = IniFull(ini.Path, target, dataDir);
             try
             {
                 var backup = ini.Backup is null ? null : IniFull(ini.Backup, target, dataDir);
-                if (!ini.Existed) { if (File.Exists(path)) File.Delete(path); }
+                var shared = ini.Keys.Select(k => (Key: k, Other: others.SelectMany(o => o.Inis).Where(i => i.Path.Equals(ini.Path, StringComparison.OrdinalIgnoreCase))
+                        .SelectMany(i => i.Keys).FirstOrDefault(o => o.Section.Equals(k.Section, StringComparison.OrdinalIgnoreCase) && o.Key.Equals(k.Key, StringComparison.OrdinalIgnoreCase))))
+                    .Where(x => x.Other is not null).ToList();
+                if (shared.Count > 0 && File.Exists(path))
+                {
+                    var file = IniFile.Load(path);
+                    foreach (var key in ini.Keys)
+                    {
+                        if (shared.FirstOrDefault(s => s.Key == key) is { Other: { } other })
+                        {
+                            // The other add-on recorded this add-on's value as "original": it gets the real one.
+                            other.Original = key.Original;
+                            othersChanged = true;
+                            continue;
+                        }
+                        if (key.Original is not null) file.Set(key.Section, key.Key, key.Original);
+                    }
+                    file.Save(path);
+                    log.Write($"  {ini.Path}: shared setting(s) {string.Join(", ", shared.Select(s => s.Key.Key))} left for the other add-on");
+                }
+                else if (!ini.Existed) { if (File.Exists(path)) File.Delete(path); }
                 else if (File.Exists(path) && ini.ResultSha256 is not null && Sha256(path) == ini.ResultSha256 && backup is not null && File.Exists(backup))
                     File.Copy(backup, path, true);
                 else if (File.Exists(path))
@@ -673,13 +743,31 @@ public static partial class OptiScalerInstaller
         }
         if (manifest is not null) WriteManifest(target, manifest);
 
-        // Folders made for it, with whatever the add-on wrote into them (logs).
+        // Folders made for it, with whatever the add-on wrote into them (logs). A folder that also holds files another add-on or
+        // OptiScaler recorded (OptiPatcher and OtterRR share OptiScaler\plugins) keeps those: only the rest goes, and the folder
+        // passes to the add-on still using it, which removes it when it leaves.
+        var recordedElsewhere = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var other in others) foreach (var f in other.Files) recordedElsewhere.Add(f.Path);
+        if (ReadManifest(target) is { Removed: false } m2) foreach (var f in m2.Added.Concat(m2.Replaced)) recordedElsewhere.Add(f.Path);
         foreach (var folder in installed.Folders.OrderByDescending(f => f.Length).ToList())
         {
             var dir = Path.Combine(target, folder);
             try
             {
-                if (Directory.Exists(dir) && IsUnder(dir, target)) Directory.Delete(dir, recursive: true);
+                var shared = recordedElsewhere.Where(p => p.StartsWith(folder + "\\", StringComparison.OrdinalIgnoreCase)).ToList();
+                if (shared.Count > 0 && Directory.Exists(dir))
+                {
+                    foreach (var file in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories).ToList())
+                        if (!recordedElsewhere.Contains(Path.GetRelativePath(target, file))) File.Delete(file);
+                    if (others.FirstOrDefault(o => o.Files.Any(f => shared.Contains(f.Path, StringComparer.OrdinalIgnoreCase))) is { } heir
+                        && !heir.Folders.Contains(folder, StringComparer.OrdinalIgnoreCase))
+                    {
+                        heir.Folders.Add(folder);
+                        othersChanged = true;
+                    }
+                    log.Write($"  {folder} kept: it also holds {string.Join(", ", shared.Select(Path.GetFileName))}");
+                }
+                else if (Directory.Exists(dir) && IsUnder(dir, target)) Directory.Delete(dir, recursive: true);
                 installed.Folders.Remove(folder);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { problems.Add($"{folder}: {ex.Message}"); }
@@ -710,6 +798,17 @@ public static partial class OptiScalerInstaller
         }
 
         var record = ReadStoreRecord(target);
+        if (othersChanged)
+            foreach (var other in others)
+            {
+                var i = record.Entries.FindIndex(e => e.EntryId == other.EntryId);
+                if (i >= 0)
+                {
+                    // Its ini no longer matches its byte-for-byte result, so its removal goes key by key.
+                    foreach (var oi in other.Inis) oi.ResultSha256 = null;
+                    record.Entries[i] = other;
+                }
+            }
         record.Entries.RemoveAll(e => e.EntryId == installed.EntryId);
         if (problems.Count > 0) record.Entries.Add(installed);   // what's left, so a retry finishes
         WriteStoreRecord(target, record);

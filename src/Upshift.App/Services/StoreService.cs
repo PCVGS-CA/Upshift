@@ -113,6 +113,33 @@ public static class StoreService
         }
     }
 
+    private static readonly HttpClient Http = CreateHttp();
+
+    private static HttpClient CreateHttp()
+    {
+        var http = new HttpClient { Timeout = TimeSpan.FromMinutes(2) };
+        http.DefaultRequestHeaders.UserAgent.ParseAdd(AppInfo.UserAgent);
+        return http;
+    }
+
+    /// <summary>
+    /// The release's "&lt;asset&gt;.sha256" must name the same SHA-256 as GitHub's digest for the asset (the download itself is then
+    /// checked against that digest by the component store). Missing or different: nothing is downloaded.
+    /// </summary>
+    private static async Task CheckSha256FileAsync(CatalogComponent component, string tag)
+    {
+        var release = await AppServices.Components.GitHub.GetReleaseAsync(component.Repo, tag, CancellationToken.None);
+        if (ComponentStore.PickAsset(component, release) is not { Sha256: { } digest } asset)
+            throw new ComponentDownloadException($"{component.Name} {tag} has no file with a GitHub checksum.");
+        if (release.Assets.FirstOrDefault(a => a.Name.Equals(asset.Name + ".sha256", StringComparison.OrdinalIgnoreCase)) is not { } side
+            || !Uri.TryCreate(side.Url, UriKind.Absolute, out var url) || url.Scheme != Uri.UriSchemeHttps)
+            throw new ComponentDownloadException($"{component.Name} {tag} has no {asset.Name}.sha256 next to it, so it wasn't downloaded.");
+        var text = await Http.GetStringAsync(url);
+        var listed = System.Text.RegularExpressions.Regex.Match(text, "[0-9a-fA-F]{64}").Value.ToLowerInvariant();
+        if (listed != digest)
+            throw new ComponentDownloadException($"{asset.Name}.sha256 doesn't match GitHub's checksum for {asset.Name}, so it wasn't downloaded.");
+    }
+
     /// <summary>Downloads what the entry needs now (the Store's "Download" before adding it to a game).</summary>
     public static async Task DownloadAsync(StoreEntry entry, IProgress<string>? progress) => await EnsureAsync(entry, null, progress);
 
@@ -135,6 +162,32 @@ public static class StoreService
         return null;
     }
 
+    /// <summary>
+    /// A user-file step's file anywhere in the game's folders (games ship nvngx_dlssd.dll in plugin folders), passing the step's
+    /// checks (name, version, signer); null when there's none. Only reads the game's files.
+    /// </summary>
+    public static string? FindUserFileInGame(RecipeStep step, GameInfo game)
+    {
+        foreach (var root in new[] { game.TargetDir, game.InstallDir }.OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            if (!Directory.Exists(root)) continue;
+            try
+            {
+                var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, MaxRecursionDepth = 8 };
+                foreach (var path in Directory.EnumerateFiles(root, step.FileName!, options))
+                    if (!path.Contains(@"\.upshift\", StringComparison.OrdinalIgnoreCase) && OptiScalerInstaller.UserFileProblem(step, path) is null) return path;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+        return null;
+    }
+
+    /// <summary>The step is met for this game: Upshift's kept copy, the game's own copy where it's read, or one found in the game.</summary>
+    public static bool UserFileReady(StoreEntry entry, RecipeStep step, GameInfo game) =>
+        UserFileFor(entry, step) is not null
+        || (step.FindInGame && ((game.TargetDir is { } t && OptiScalerInstaller.GameHasUserFile(entry, step, t, AppServices.DataDir, null) is not null)
+                                || FindUserFileInGame(step, game) is not null));
+
     /// <summary>Checks the chosen file and keeps a copy for the entry. Returns null, or why it wasn't accepted.</summary>
     public static string? SetUserFile(StoreEntry entry, RecipeStep step, string path)
     {
@@ -150,12 +203,15 @@ public static class StoreService
     }
 
     /// <summary>The user files for a plan, each copied into Upshift's folder first (the installer and its UAC helper accept only those).</summary>
-    private static Dictionary<string, string> UserFilesForPlan(StoreEntry entry)
+    private static Dictionary<string, string> UserFilesForPlan(StoreEntry entry, GameInfo game)
     {
         var files = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var step in UserFileSteps(entry))
         {
-            if (UserFileFor(entry, step) is not { } path) continue;
+            // The game's own copy where the add-on reads it is used in place; one elsewhere in the game is copied in.
+            if (step.FindInGame && game.TargetDir is { } t && OptiScalerInstaller.GameHasUserFile(entry, step, t, AppServices.DataDir, null) is not null) continue;
+            var path = UserFileFor(entry, step) ?? (step.FindInGame ? FindUserFileInGame(step, game) : null);
+            if (path is null) continue;
             var kept = KeptUserFile(entry, step);
             if (!path.Equals(kept, StringComparison.OrdinalIgnoreCase)) SetUserFile(entry, step, path);
             if (File.Exists(kept)) files[step.FileName!] = kept;
@@ -255,6 +311,8 @@ public static class StoreService
             else if (tag == "latest") chosen = (await NewestAsync(entry, asset))?.Tag ?? throw new ComponentDownloadException($"No release of {entry.Name} with a GitHub checksum was found.");
             else chosen = tag;
             var keep = Games(entry.Id).Select(g => g.Installed.Version.Split(" + ").ElementAtOrDefault(i)).OfType<string>().Distinct().ToList();
+            if (entry.Recipe?.FirstOrDefault(s => s.Type == "download" && s.Id == id) is { Sha256File: true })
+                await CheckSha256FileAsync(component, chosen);
             var cached = await AppServices.Components.EnsureAsync(component, chosen, progress, CancellationToken.None, keep: keep);
             sources[id] = cached.Folder;
             tags.Add(chosen);
@@ -276,7 +334,10 @@ public static class StoreService
     private static async Task<InstallResult> AddInGateAsync(StoreEntry entry, GameInfo game, IProgress<string>? progress, string? version, string? userFile)
     {
         if (WhyNot(entry, game) is { } why) return Fail(why);
-        if (UserFileSteps(entry).FirstOrDefault(s => !s.Optional && UserFileFor(entry, s) is null) is { } missing) return Fail($"Choose your {missing.FileName} first.");
+        if (UserFileSteps(entry).FirstOrDefault(s => !s.Optional && !UserFileReady(entry, s, game)) is { } missing)
+            return Fail(missing.FindInGame
+                ? $"The game has no {missing.FileName} {string.Join(" or ", missing.Versions ?? new())}: choose yours in the Store first."
+                : $"Choose your {missing.FileName} first.");
         if (AppServices.PretendGpu is not null) return Fail("A pretend graphics card is set in Settings, so nothing is installed. Turn it off first.");
         if (entry.Type == StoreTypes.UserSupplied)
         {
@@ -300,7 +361,7 @@ public static class StoreService
             GameId = game.Id, GameName = game.Name, TargetDir = game.TargetDir!, ComponentName = entry.Name,
             StoreEntryJson = System.Text.Json.JsonSerializer.Serialize(entry, CatalogLoader.JsonOptions), StoreEntryId = entry.Id,
             StoreSources = sources, Version = tags, Released = released, StoreContext = Context(game), AddFileFrom = userFile,
-            StoreUserFiles = UserFilesForPlan(entry)
+            StoreUserFiles = UserFilesForPlan(entry, game)
         });
     }
 

@@ -56,6 +56,8 @@ public static class StoreSetup
                     ? "Remove OptiScaler first, or use OptiScaler's frame generation"
                     : "Has OptiScaler: both load as dxgi.dll, so remove OptiScaler first");
         }
+        if (StoreService.UserFileSteps(e).FirstOrDefault(s => s.FindInGame && !s.Optional && !StoreService.UserFileReady(e, s, g)) is { } fileStep)
+            return Blocked($"No {fileStep.FileName} {string.Join(" or ", fileStep.Versions ?? new())} in this game: choose yours above");
         // Something only the user can do on this PC (driver, SDK, your own file, Windows, the card) comes first.
         if (StoreNeedsService.Blocker(e) is { } pcBlocker) return Blocked($"First: {pcBlocker.Text}");
         if (NeedsOptiScaler(e) && g.Is64Bit == false) return Blocked("32-bit game: OptiScaler is 64-bit only");
