@@ -9,18 +9,21 @@
         powershell -ExecutionPolicy Bypass -File build\package.ps1 -OutDir <folder>
 
     The version comes from Directory.Build.props and the release notes from its "## [x.y.z]" section in
-    CHANGELOG.md. In -OutDir it leaves:
+    CHANGELOG.md. With -Tag vx.y.z-nightly.YYYYMMDD(.N) it's a Nightly of that version, in Velopack's "nightly" channel; its
+    notes are the CHANGELOG.md lines added since the last Nightly tag. In -OutDir it leaves:
         Upshift-Setup-x64.exe          the installer (per user, no admin, Start menu shortcut)
         Upshift-Portable-x64.zip       the portable version (no installer; can still update itself)
         Upshift.App-<version>-full.nupkg (and -delta.nupkg when an older release was downloaded into -OutDir first)
-        releases.win.json              the update feed the app reads
+        releases.win.json              the update feed the app reads (releases.nightly.json for a Nightly)
         release-notes.md               the notes for the GitHub release
 #>
 param(
     [string]$OutDir = "releases",
     [string]$PublishDir = "publish",
-    # When given (e.g. "v1.0.0"), it must match the version, or nothing is built.
+    # When given (e.g. "v1.0.0" or "v1.0.0-nightly.20261227"), its x.y.z must match the version, or nothing is built.
     [string]$Tag = "",
+    # Nightly notes: list what's new since this tag. Empty means the last Nightly tag.
+    [string]$NotesSince = "",
     # Local testing only: a different package id (e.g. "Upshift.App.Test"), so the test installer goes into
     # %LocalAppData%\<id> and leaves an installed Upshift alone. Never used for a release.
     [string]$TestPackId = "",
@@ -82,52 +85,72 @@ try {
 
     # ---- Version (Directory.Build.props) and tag ----
     $version = (dotnet msbuild src/Upshift.App/Upshift.App.csproj -nologo -getProperty:Version -p:Platform=x64 | Out-String).Trim()
-    if ($LASTEXITCODE -ne 0 -or $version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') {
-        throw "Couldn't read the version from Directory.Build.props (got '$version')."
+    if ($LASTEXITCODE -ne 0 -or $version -notmatch '^\d+\.\d+\.\d+$') {
+        throw "Couldn't read an x.y.z version from Directory.Build.props (got '$version')."
     }
-    if ($Tag -and $Tag -ne "v$version") {
-        throw "The tag '$Tag' doesn't match the version $version in Directory.Build.props. Tag the release 'v$version'."
-    }
-    $notesVersion = $version
-    # Betas ("1.3.0-beta.1") go in Velopack's "beta" channel (releases.beta.json): stable copies read only "win", so they
-    # never see a beta. Their notes are the release's "## [1.3.0]" section, after a line saying it's a beta.
+    # Nightlies go in Velopack's "nightly" channel (releases.nightly.json): Stable copies read only "win", so they never
+    # see one. 1.9.0-nightly.20261227 < 1.9.0-nightly.20261227.2 < 1.9.0-nightly.20261228 < 1.9.0.
     $channel = 'win'
-    $isBeta = $version -match '^(\d+\.\d+\.\d+)-beta\.\d+$'
-    if ($isBeta) {
-        $channel = 'beta'
-        $notesVersion = $Matches[1]
+    $baseVersion = $version
+    $isNightly = $Tag -match '^v(\d+\.\d+\.\d+)-nightly\.\d{8}(\.\d+)?$'
+    if ($isNightly) {
+        if ($Matches[1] -ne $version) { throw "The tag '$Tag' isn't a Nightly of $version (Directory.Build.props)." }
+        $channel = 'nightly'
+        $version = $Tag.Substring(1)
     }
-    elseif ($version -match '-') {
-        if (-not $TestBuild) { throw "Only x.y.z and x.y.z-beta.N versions can be released (got '$version')." }
+    elseif ($Tag -and $Tag -ne "v$version") {
+        throw "The tag '$Tag' doesn't match the version $version in Directory.Build.props. Tag the release 'v$version'."
     }
     if ($TestBuild -ne 0) {
         if ($Tag) { throw "-TestBuild is for test installers only and can't be used with -Tag." }
         if ($TestBuild -lt 1) { throw "-TestBuild must be 1 or more." }
-        if ($version -match '-' -and -not $isBeta) { throw "-TestBuild needs an x.y.z or x.y.z-beta.N version in Directory.Build.props (got '$version')." }
-        # After a beta, test builds of the next one sort between them: 1.3.0-beta.1 < 1.3.0-beta.1.test.2 < 1.3.0-beta.2,
-        # in the beta channel, so the next beta replaces them. Before any beta: x.y.z-test.N, below x.y.z.
-        $version = if ($isBeta) { "$version.test.$TestBuild" } else { "$version-test.$TestBuild" }
+        $version = "$version-test.$TestBuild"
     }
     Write-Host "Upshift $version"
 
     # ---- Release notes (CHANGELOG.md) ----
     $changelog = [IO.File]::ReadAllText((Join-Path $root 'CHANGELOG.md'), $utf8)
-    $pattern = '(?ms)^## \[' + [regex]::Escape($notesVersion) + '\][^\n]*\n(.*?)(?=^## \[|\z)'
-    $match = [regex]::Match($changelog, $pattern)
-    if (-not $match.Success -or -not $match.Groups[1].Value.Trim()) {
-        throw "CHANGELOG.md has no '## [$notesVersion]' section with notes."
-    }
     New-Item -ItemType Directory -Force $OutDir | Out-Null
     $notes = Join-Path $OutDir 'release-notes.md'
-    $notesText = $match.Groups[1].Value.Trim()
-    if ($isBeta) {
-        # The newest stable release below this one in CHANGELOG.md, for "use 1.2.0 instead".
-        $stable = [regex]::Matches($changelog, '(?m)^## \[(\d+\.\d+\.\d+)\]') | ForEach-Object { $_.Groups[1].Value } |
-            Where-Object { [version]$_ -lt [version]$notesVersion } | Select-Object -First 1
-        if (-not $stable) { throw "CHANGELOG.md has no stable release below $notesVersion to point beta testers at." }
-        $notesText = "**Beta: for testing. If you want the tested version, use [$stable](https://github.com/PCVGS-CA/Upshift/releases/tag/v$stable).**`n`n" +
-            "This is $version, a pre-release of $notesVersion. Installed copies of $stable and older never update to it; a beta updates to later betas and then to the final $notesVersion.`n`n" +
-            $notesText
+    if ($isNightly) {
+        $stable = [regex]::Match($changelog, '(?m)^## \[(\d+\.\d+\.\d+)\]').Groups[1].Value
+        if (-not $NotesSince) {
+            $NotesSince = git tag --list 'v*-nightly.*' --sort=-version:refname | Where-Object { $_ -ne $Tag } | Select-Object -First 1
+        }
+        $what = 'since the last Nightly'
+        if (-not $NotesSince) { $NotesSince = 'v1.8.0'; $what = 'since Stable' }   # the very first Nightly
+        # Through a file: PowerShell would decode git's output with the console's code page.
+        $old = Join-Path $OutDir 'changelog-before.md'
+        cmd /c "git show ""${NotesSince}:CHANGELOG.md"" > ""$old"""
+        if ($LASTEXITCODE -ne 0) { throw "Couldn't read CHANGELOG.md at $NotesSince (are the tags fetched?)." }
+        $before = New-Object 'Collections.Generic.HashSet[string]'
+        [IO.File]::ReadAllText($old, $utf8) -split "\r?\n" | ForEach-Object { [void]$before.Add($_.Trim()) }
+        Remove-Item $old
+        # The new "- " lines, under the headings they have there.
+        $groups = [ordered]@{}
+        $group = 'Changes'
+        foreach ($line in $changelog -split "\r?\n") {
+            if ($line -match '^### (.+)$') { $group = $Matches[1].Trim() }
+            elseif ($line -match '^- ' -and -not $before.Contains($line.Trim())) {
+                if (-not $groups.Contains($group)) { $groups[$group] = @() }
+                $groups[$group] += $line.TrimEnd()
+            }
+        }
+        $notesText = "**Nightly builds may have bugs.** For the tested version, use [Stable $stable](https://github.com/PCVGS-CA/Upshift/releases/latest).`n`n" +
+            "This is $version, on the way to $baseVersion. Stable copies are never offered it; a Nightly updates to later Nightlies and to the finished $baseVersion.`n`n" +
+            "## Changes $what ($($NotesSince.TrimStart('v')))`n`n"
+        if ($groups.Count -eq 0) { $notesText += 'Small internal changes only.' }
+        else { $notesText += (($groups.Keys | ForEach-Object { "### $_`n`n" + ($groups[$_] -join "`n") }) -join "`n`n") }
+    }
+    else {
+        $pattern = '(?ms)^## \[' + [regex]::Escape($baseVersion) + '\][^\n]*\n(.*?)(?=^## |\z)'
+        $match = [regex]::Match($changelog, $pattern)
+        # A test build of a version that isn't released yet.
+        if (-not $match.Success -and $TestBuild) { $match = [regex]::Match($changelog, '(?ms)^## Unreleased / Nightly[^\n]*\n(.*?)(?=^## |\z)') }
+        if (-not $match.Success -or -not $match.Groups[1].Value.Trim()) {
+            throw "CHANGELOG.md has no '## [$baseVersion]' section with notes."
+        }
+        $notesText = $match.Groups[1].Value.Trim()
     }
     [IO.File]::WriteAllText($notes, $notesText + "`n", $utf8)
 
@@ -167,7 +190,7 @@ try {
     finally {
         if (Test-Path $unzip) { Remove-Item -Recurse -Force $unzip }
     }
-    # Velopack adds the channel to the name outside the default one: Upshift.App-1.3.0-beta.1-beta-full.nupkg.
+    # Velopack adds the channel to the name outside the default one: Upshift.App-1.9.0-nightly.20261227-nightly-full.nupkg.
     $nupkgName = if ($channel -eq 'win') { "$packId-$version-full.nupkg" } else { "$packId-$version-$channel-full.nupkg" }
     $nupkg = Get-ChildItem $OutDir -Filter $nupkgName | Select-Object -First 1
     if (-not $nupkg) { throw "Icon check: $nupkgName is missing." }

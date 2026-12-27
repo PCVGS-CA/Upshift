@@ -21,7 +21,7 @@
             <!-- Upshift logo; its source (Assets\Upshift.svg) is set in code from the app folder. -->
             <Image x:Name="TitleBarLogo" Height="20" Width="20" VerticalAlignment="Center" />
 
-            <TextBlock Grid.Column="1" Text="Upshift" VerticalAlignment="Center"
+            <TextBlock x:Name="TitleBarText" Grid.Column="1" Text="Upshift" VerticalAlignment="Center"
                        FontSize="13" FontWeight="SemiBold" />
         </Grid>
 

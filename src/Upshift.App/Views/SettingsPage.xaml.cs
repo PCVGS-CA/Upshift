@@ -39,6 +39,7 @@ public sealed partial class SettingsPage : Page
         StartPageBox.SelectedItem = StartPageBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == AppServices.Settings.Current.StartPage)
                                     ?? StartPageBox.Items[0];
         _startPageReady = true;
+        ShowChannel();
         SteamGridDbKeyBox.Password = AppServices.Settings.Current.SteamGridDbKey ?? "";
         AutoCheckSwitch.IsOn = AppServices.Settings.Current.AutoCheckUpdates;
         AutoCheckSwitch.Toggled += AutoCheck_Toggled;
@@ -202,6 +203,63 @@ public sealed partial class SettingsPage : Page
             if (row is Helpers.SettingsCard card) card.Flash();
             if (row is Helpers.SettingsExpander expander) { expander.IsExpanded = true; expander.Flash(); }
         });
+    }
+
+    // ---------------- General: update channel ----------------
+
+    private bool _loadingChannel;
+
+    private void ShowChannel()
+    {
+        _loadingChannel = true;
+        ChannelBox.SelectedIndex = AppUpdates.OnNightlyChannel ? 1 : 0;
+        _loadingChannel = false;
+    }
+
+    private void ChannelStatus(string? text)
+    {
+        ChannelStatusText.Text = text ?? "";
+        ChannelStatusText.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private async void Channel_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingChannel) return;
+        var nightly = ChannelBox.SelectedIndex == 1;
+        ChannelBox.IsEnabled = false;
+        void Progress() => DispatcherQueue.TryEnqueue(() => ChannelStatus(AppUpdates.Message));
+        AppUpdates.Changed += Progress;
+        try
+        {
+            if (!await AppUpdates.SetChannelAsync(nightly))
+            {
+                ShowChannel();
+                ChannelStatus("Wait for the download in progress to finish.");
+                return;
+            }
+            // A copy that can't update itself says so in the status line.
+            if (nightly || !AppUpdates.IsNightlyBuild || AppUpdates.State == AppUpdateState.Available || !AppUpdates.CanUpdate) return;
+            // Leaving Nightly: the latest Stable is an older version, so it's only installed when asked for.
+            var answer = await ShowDialogAsync(new ContentDialog
+            {
+                XamlRoot = XamlRoot, Title = "Go back to the latest Stable now?",
+                Content = new TextBlock
+                {
+                    TextWrapping = TextWrapping.Wrap,
+                    Text = "Upshift downloads the latest Stable, installs it over this Nightly and restarts. Your settings and everything " +
+                           "installed in games stay. Features only this Nightly has are gone until a Stable has them; what they put in a " +
+                           "game stays there.\n\nOr keep this Nightly: the next Stable will replace it."
+                },
+                PrimaryButtonText = "Go back now", CloseButtonText = "Wait for the next Stable", DefaultButton = ContentDialogButton.Primary
+            });
+            if (answer == ContentDialogResult.Primary && await AppUpdates.GoBackToStableAsync() is { } problem) ChannelStatus(problem);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { ChannelStatus("Couldn't save the setting. " + Helpers.ScreenText.Clean(ex.Message)); }
+        finally
+        {
+            AppUpdates.Changed -= Progress;
+            ChannelBox.IsEnabled = true;
+        }
     }
 
     // ---------------- General: page at start-up ----------------

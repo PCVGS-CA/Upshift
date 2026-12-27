@@ -248,7 +248,7 @@ public static class DataFolder
 /// <summary>The app's name and version, e.g. for the About section and the HTTP User-Agent ("Upshift/1.0.0").</summary>
 public static class AppInfo
 {
-    /// <summary>From Directory.Build.props, e.g. "1.0.0" or "1.1.0-beta.1".</summary>
+    /// <summary>From Directory.Build.props, e.g. "1.0.0" or "1.9.0-nightly.20261227".</summary>
     public static string Version { get; } =
         typeof(AppInfo).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]
         ?? "1.0.0";

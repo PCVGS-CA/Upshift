@@ -12,7 +12,7 @@ public sealed partial class AboutPage : Page
     {
         InitializeComponent();
         AboutLogo.Source = new Microsoft.UI.Xaml.Media.Imaging.SvgImageSource(new Uri(Path.Combine(AppInfo.AssetsDir, "Upshift.svg")));
-        AboutVersionText.Text = $"Version {AppInfo.Version}";
+        AboutVersionText.Text = $"Version {AppInfo.Version}" + (Services.AppUpdates.IsNightlyBuild ? " · Nightly" : "");
     }
 
     private async void ReportProblem_Click(object sender, RoutedEventArgs e) => await ReportDialog.ShowAsync(XamlRoot, null);

@@ -1,0 +1,86 @@
+# Publishes a Nightly: a GitHub pre-release (never "Latest") in Velopack's "nightly" channel, so Stable copies never get it.
+# Actions > Publish Nightly > Run workflow builds the "nightly" branch and names it after today's date (UTC); a second one on
+# the same day gets ".2". Pushing a tag like "v1.9.0-nightly.20261227" does the same for the tagged commit.
+# The version's x.y.z is <Version> in Directory.Build.props; the notes are the CHANGELOG.md lines added since the last Nightly.
+name: Publish Nightly
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "Branch to build"
+        required: true
+        default: nightly
+  push:
+    tags:
+      - "v*-nightly.*"
+
+permissions:
+  contents: write # create the release (and its tag) and upload its files
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  nightly:
+    runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'push' && github.ref || inputs.branch }}
+          fetch-depth: 0 # the tags and the last Nightly's CHANGELOG.md
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Version
+        shell: pwsh
+        run: |
+          $base = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version | Select-Object -First 1
+          if (git tag --list "v$base") { throw "$base is already released as Stable. Raise <Version> in Directory.Build.props first: a Nightly of it would never be offered." }
+          if ($env:GITHUB_EVENT_NAME -eq 'push') { $tag = $env:GITHUB_REF_NAME }
+          else {
+            $tag = "v$base-nightly." + [DateTime]::UtcNow.ToString('yyyyMMdd')
+            $first = $tag
+            for ($n = 2; git tag --list $tag; $n++) { $tag = "$first.$n" }
+          }
+          # Upshift 1.8.1 and older look for updates only in GitHub's 10 newest releases. Too many pre-releases after the
+          # latest Stable would hide it from them.
+          $newest = gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=10" | ConvertFrom-Json
+          $after = 0
+          foreach ($r in $newest) { if ($r.prerelease) { $after++ } else { break } }
+          if ($after -ge 9) { throw "There are already $after pre-releases after the latest Stable. One more would hide Stable from Upshift 1.8.1 and older: delete some old Nightly releases first." }
+          Write-Host "Publishing $tag ($after pre-releases since the latest Stable)"
+          "TAG=$tag" >> $env:GITHUB_ENV
+
+      - name: Restore tools (vpk)
+        run: dotnet tool restore
+
+      # The previous Nightly lets vpk make a small delta update. The first one has none.
+      - name: Download the previous Nightly
+        continue-on-error: true
+        shell: pwsh
+        run: dotnet vpk download github --repoUrl "https://github.com/$env:GITHUB_REPOSITORY" --token $env:GH_TOKEN --pre --channel nightly --outputDir releases
+
+      - name: Build installer, portable zip and update packages
+        shell: pwsh
+        run: ./build/package.ps1 -OutDir releases -PublishDir publish -Tag $env:TAG
+
+      - name: Create the GitHub pre-release
+        shell: pwsh
+        run: |
+          $version = $env:TAG.Substring(1)
+          # Only this version's files; an older package downloaded above is left out.
+          $files = @(
+            "releases/Upshift-Setup-x64.exe",
+            "releases/Upshift-Portable-x64.zip",
+            "releases/releases.nightly.json"
+          ) + (Get-ChildItem releases -Filter "Upshift.App-$version-nightly-*.nupkg" | ForEach-Object { $_.FullName })
+          $flags = @("--prerelease", "--latest=false", "--title", "Upshift $version", "--notes-file", "releases/release-notes.md")
+          if ($env:GITHUB_EVENT_NAME -eq 'push') { $flags += "--verify-tag" } else { $flags += @("--target", (git rev-parse HEAD)) }
+          gh release create $env:TAG @files @flags
+          if ($LASTEXITCODE -ne 0) { throw "gh release create failed." }

@@ -47,6 +47,18 @@ public partial class App : Application
             if (Environment.GetEnvironmentVariable("UPSHIFT_TEST_DATA") is { Length: > 0 } testData) DataFolder.Path = testData;
 #endif
 
+            // The first start of each Nightly: settings and game records are copied before this version writes any of them.
+            if (Core.Services.AppSettings.IsNightlyBuild)
+            {
+                try { Core.Services.DataBackup.BeforeNightly(DataFolder.Path, AppInfo.Version); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Services.CrashLog.Write(ex, "Backup before the first start of this Nightly"); }
+            }
+            if (AppServices.Settings.Current.NormalizeChannel(Core.Services.AppSettings.IsNightlyBuild))
+            {
+                try { AppServices.Settings.Save(AppServices.Settings.Current); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            }
+
             // Upshift.exe --crash-test: fails on purpose here, to check that a start-up crash reaches crash.log.
             if (commandLine.Contains("--crash-test"))
                 throw new InvalidOperationException("Crash test: Upshift was started with --crash-test.");

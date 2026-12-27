@@ -17,6 +17,7 @@ public sealed partial class MainWindow : Window
 
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
+        if (Services.AppUpdates.IsNightlyBuild) Title = TitleBarText.Text = "Upshift Nightly";
         var titleBar = AppWindow.TitleBar;
         titleBar.PreferredTheme = TitleBarTheme.Light;
         titleBar.ButtonBackgroundColor = Colors.Transparent;

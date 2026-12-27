@@ -14,8 +14,7 @@ driver switch and the Upscaler Store work on every card.
 
 ## Download
 
-Get Upshift from the [Releases page](https://github.com/PCVGS-CA/Upshift/releases). The
-[latest release](https://github.com/PCVGS-CA/Upshift/releases/latest) has two downloads:
+**[Download the latest Stable version](https://github.com/PCVGS-CA/Upshift/releases/latest).** It has two downloads:
 
 - **`Upshift-Setup-x64.exe`**: installs Upshift for your Windows account (no admin rights needed) into
   `%LocalAppData%\Upshift.App`, with a Start menu shortcut. Uninstall it from Windows Settings > Apps; it asks
@@ -25,6 +24,9 @@ Get Upshift from the [Releases page](https://github.com/PCVGS-CA/Upshift/release
 Both update themselves: Upshift checks for a new version at start-up (when "Check for updates automatically" is on)
 and with "Check now" on the Updates page, and installs it when you press **Update** on Upshift's row there (or
 **Restart to update**).
+
+<sub>[Nightly builds](https://github.com/PCVGS-CA/Upshift/releases?q=nightly&expanded=true) (pre-releases) get new features
+first and may have bugs. Stable never updates to one.</sub>
 
 ## First launch
 
@@ -122,9 +124,19 @@ Or from a Developer Command Prompt: `msbuild Upshift.sln /p:Configuration=Debug 
 
 ## Releasing
 
-1. Set the new version in `Directory.Build.props` (the only place it's set).
-2. Add a `## [x.y.z]` section to `CHANGELOG.md`; it becomes the release notes.
-3. Commit, then push a tag with the same version: `git tag v1.2.3` and `git push origin v1.2.3`.
+Changes go under "Unreleased / Nightly" in `CHANGELOG.md`; `Directory.Build.props` holds the next version (the only place
+it's set).
+
+**Nightly:** push the work to the `nightly` branch, then on GitHub choose Actions > **Publish Nightly** > Run workflow. The
+[Nightly workflow](.github/workflows/nightly.yml) names it `vX.Y.Z-nightly.YYYYMMDD`, publishes it as a pre-release in the
+`nightly` update channel, and writes the notes from the changelog lines added since the last Nightly. Pushing such a tag
+does the same.
+
+**Stable:**
+
+1. Check the version in `Directory.Build.props`.
+2. Rename "Unreleased / Nightly" in `CHANGELOG.md` to `## [x.y.z] - date`; the section becomes the release notes.
+3. Commit to `main`, then push a tag with the same version: `git tag v1.2.3` and `git push origin v1.2.3`.
 
 The [Release workflow](.github/workflows/release.yml) builds Release x64, makes the installer, the portable zip and
 the self-update packages, and publishes them as a GitHub release, with the SHA-256 of the installer and the portable

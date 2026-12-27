@@ -32,18 +32,44 @@ public sealed class AppSettings
     /// <summary>
     /// Upshift's own catalog on GitHub, used when CatalogUrl is empty, so fixes and new entries reach everyone with a
     /// commit. When it can't be reached, or isn't newer, the built-in copy is used. Stable versions read catalog.v2.json on
-    /// main; betas (x.y.z-beta.N) read it on the "beta" branch, so a beta's catalog changes never reach older versions
-    /// (1.2.0's DLSS 5 switch, for one, can't use 1.3's DLSS 5 entries).
+    /// main; Nightlies read it on the "nightly" branch, so their catalog changes never reach Stable before they're ready.
     /// </summary>
-    public static string DefaultCatalogUrl { get; } = IsBetaBuild ? BetaCatalogUrl : MainCatalogUrl;
+    public static string DefaultCatalogUrl { get; } = IsNightlyBuild ? NightlyCatalogUrl : MainCatalogUrl;
 
     public const string MainCatalogUrl = "https://raw.githubusercontent.com/PCVGS-CA/Upshift/main/src/Upshift.Core/Catalog/catalog.v2.json";
-    public const string BetaCatalogUrl = "https://raw.githubusercontent.com/PCVGS-CA/Upshift/beta/src/Upshift.Core/Catalog/catalog.v2.json";
+    public const string NightlyCatalogUrl = "https://raw.githubusercontent.com/PCVGS-CA/Upshift/nightly/src/Upshift.Core/Catalog/catalog.v2.json";
 
-    /// <summary>This build's version (from Directory.Build.props) is a beta.</summary>
-    public static bool IsBetaBuild =>
-        (System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(typeof(AppSettings).Assembly)
-            ?.InformationalVersion ?? "").Contains("-beta", StringComparison.OrdinalIgnoreCase);
+    /// <summary>This build's version is a Nightly (x.y.z-nightly.YYYYMMDD).</summary>
+    public static bool IsNightlyBuild => IsNightlyVersion(
+        System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(typeof(AppSettings).Assembly)
+            ?.InformationalVersion ?? "");
+
+    public static bool IsNightlyVersion(string version) => version.Contains("-nightly.", StringComparison.OrdinalIgnoreCase);
+
+    public const string StableChannel = "stable";
+    public const string NightlyChannel = "nightly";
+
+    /// <summary>
+    /// "Update channel" for Upshift itself: "stable" or "nightly"; null until chosen, when it follows the build (Stable, or
+    /// Nightly for a Nightly). A string, not an enum, so older versions can always read the file.
+    /// </summary>
+    public string? UpshiftChannel { get; set; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool OnNightlyChannel => UpshiftChannel is { } channel ? channel == NightlyChannel : IsNightlyBuild;
+
+    /// <summary>
+    /// At start-up, so the choice survives a change of build: a Nightly is remembered as on the Nightly channel (the finished
+    /// release it updates to keeps getting Nightlies), and on a Stable build "stable" is just the default again (so a Nightly
+    /// installed over it by hand follows Nightly). True when something changed.
+    /// </summary>
+    public bool NormalizeChannel(bool nightlyBuild)
+    {
+        var before = UpshiftChannel;
+        if (nightlyBuild) UpshiftChannel ??= NightlyChannel;
+        else if (UpshiftChannel == StableChannel) UpshiftChannel = null;
+        return UpshiftChannel != before;
+    }
 
     /// <summary>The address actually used: the user's own, or Upshift's online catalog.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
@@ -181,13 +207,31 @@ public sealed class SettingsStore
     {
         try
         {
-            return File.Exists(_path)
-                ? JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(_path), CatalogLoader.JsonOptions) ?? new()
-                : new();
+            return File.Exists(_path) ? Read(File.ReadAllText(_path)) : new();
         }
         catch (Exception ex) when (ex is JsonException or IOException)
         {
             return new();
+        }
+    }
+
+    /// <summary>
+    /// Fields this version doesn't know are ignored. A value it can't read (a newer version's new choice, say) costs only
+    /// that setting, which goes back to its default, not the whole file.
+    /// </summary>
+    public static AppSettings Read(string json)
+    {
+        try { return JsonSerializer.Deserialize<AppSettings>(json, CatalogLoader.JsonOptions) ?? new(); }
+        catch (JsonException)
+        {
+            if (System.Text.Json.Nodes.JsonNode.Parse(json) is not System.Text.Json.Nodes.JsonObject all) throw;
+            foreach (var name in all.Select(p => p.Key).ToList())
+            {
+                var one = new System.Text.Json.Nodes.JsonObject { [name] = all[name]?.DeepClone() };
+                try { one.Deserialize<AppSettings>(CatalogLoader.JsonOptions); }
+                catch (JsonException) { all.Remove(name); }
+            }
+            return all.Deserialize<AppSettings>(CatalogLoader.JsonOptions) ?? new();
         }
     }
 }

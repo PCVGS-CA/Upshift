@@ -20,7 +20,7 @@ public static class ProblemReports
         var gpus = await AppServices.GetAllGpusAsync();
         var used = AppServices.Gpu;
         var system = new StringBuilder();
-        system.AppendLine($"Upshift {AppInfo.Version}");
+        system.AppendLine($"Upshift {AppInfo.Version} ({(AppUpdates.IsNightlyBuild ? "Nightly" : "Stable")} build), update channel: {AppUpdates.ChannelName}");
         system.AppendLine($"Windows: {WindowsVersion()}");
         system.AppendLine($"Report made: {DateTime.Now:yyyy-MM-dd HH:mm}");
         system.AppendLine("Graphics cards Windows reports:");

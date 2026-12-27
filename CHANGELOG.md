@@ -1,20 +1,20 @@
 # Changelog
 
-All notable changes to Upshift. Each release's section becomes its GitHub release notes, so the heading must be `## [x.y.z]` with the same version as `Directory.Build.props` (a date after it is fine).
+All notable changes to Upshift. Each release's section becomes its GitHub release notes, so the heading must be `## [x.y.z]` with the same version as `Directory.Build.props` (a date after it is fine). Work since the last Stable release goes under "Unreleased / Nightly": each Nightly's notes are the lines added since the Nightly before it, and the heading becomes `## [x.y.z]` when that version is released as Stable.
 
-## [1.9.0]
-
-DLSS Frame Generation for RTX 30 and RTX 20 cards, from the Upscaler Store.
+## Unreleased / Nightly
 
 ### New
 
-- dlssg_for_sm86 (by sdli1995) in the Upscaler Store: DLSS Frame Generation (2X–4X) on RTX 30 (tested) and RTX 20 (experimental) cards in DirectX 12 games, added to a game in one click from its official GitHub release. It loads as version.dll, or the next free name when the game already has one. Its frame generation preset, optimized kernels and INT8 super resolution can be set on the game's page. Not in games that have Upshift's OptiScaler.
+- dlssg_for_sm86 (by sdli1995) in the Upscaler Store: DLSS Frame Generation (2X–4X) on RTX 30 (tested) and RTX 20 (experimental) cards in DirectX 12 games, added to a game in one click from its official GitHub release. It loads as version.dll, or the next free name when the game already has one. Its frame generation preset, optimized kernels and INT8 super resolution can be set on the game's page. Not in games that have Upshift's OptiScaler. Not yet tested in a real game on those cards.
 - Store add-ons whose author's release is gone say "No longer available from its author"; games that have them keep working.
-- OtterRR (by TheAutomatic, based on OpenRR) in the Upscaler Store: DLSS Ray Reconstruction on Radeon RX 9000 (tested) and RX 7000 (experimental) as an OptiScaler plugin, in one click on games with an OptiScaler test build. It uses the game's own nvngx_dlssd.dll when it has a supported version, or yours. Its mode and preset can be set on the game's page. On Radeon it keeps OptiScaler available for the games you pick, as HelixSR does.
+- OtterRR (by TheAutomatic, based on OpenRR) in the Upscaler Store: DLSS Ray Reconstruction on Radeon RX 9000 (tested) and RX 7000 (experimental) as an OptiScaler plugin, in one click on games with an OptiScaler test build. It uses the game's own nvngx_dlssd.dll when it has a supported version, or yours. Its mode and preset can be set on the game's page. On Radeon it keeps OptiScaler available for the games you pick, as HelixSR does. Not yet tested in a real game.
+- Update channel (Settings > General): Stable or Nightly. Nightly gets new features first and may have bugs. Changing back to Stable offers to go back to the latest Stable straight away. A Nightly says so in the window title, on the About page and in problem reports, and copies your settings and game records before its first start.
 
 ### Fixes
 
 - Removing one Store add-on no longer takes out a folder or an OptiScaler.ini setting that another add-on in the same game still uses (OptiPatcher and OtterRR share OptiScaler's plugins folder).
+- A setting this version can't read (from a newer Upshift) goes back to its default on its own instead of resetting every setting.
 
 ## [1.8.1] - 2026-12-02
 

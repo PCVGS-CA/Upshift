@@ -1461,6 +1461,29 @@ errors and no warnings.
     settings panel in the app, finding the DLL in a game's sub-folder in the app, the Overview's denoiser option. The scratchpad was
     pruned between sessions: t10–t12 sources are gone (bins only), so they weren't re-run.
 
+- **Release channels (2026-12-27): Stable and Nightly. They replace the betas** (everything above about `beta` branches, tags and
+  the beta channel is history; beta copies out there still get the finished 1.9.0 through `win`, but never a Nightly).
+  - **Stable:** tag `vX.Y.Z` on main → `release.yml`, Velopack channel `win`, GitHub "Latest".
+  - **Nightly:** `vX.Y.Z-nightly.YYYYMMDD(.N)` → `nightly.yml`, channel `nightly` (`releases.nightly.json`), pre-release, never Latest.
+    Start it with Actions > Publish Nightly > Run workflow (builds the `nightly` branch, names it after the UTC date) or by pushing
+    such a tag. The manual button needs `nightly.yml` on main: **keep both workflow files identical on main and `nightly`**.
+    Publishing still needs the user's go each time.
+  - `<Version>` in `Directory.Build.props` is always the next plain x.y.z; the workflow refuses a Nightly of a version already
+    released. Notes: CHANGELOG.md's new "- " lines since the last Nightly tag ("## Unreleased / Nightly" until Stable).
+    Catalog changes for Nightlies go on the `nightly` branch (`AppSettings.NightlyCatalogUrl`).
+  - **10-release window:** Velopack's `GithubSource` reads only GitHub's 10 newest releases, so ten pre-releases after the last Stable
+    would hide Stable from 1.8.1 and older. `nightly.yml` refuses past 9 (delete old Nightly releases first; ask the user). 1.9+
+    reads Stable from `releases/latest/download/` (`SimpleWebSource`) and isn't affected.
+  - App: `AppSettings.UpshiftChannel` ("stable"/"nightly"/null = follows the build; `NormalizeChannel` at start-up),
+    `AppUpdates.SetChannelAsync` / `GoBackToStableAsync` (`AllowVersionDowngrade`), Settings > General > Update channel.
+  - `Core/Services/DataBackup`: the first start of each Nightly copies settings, history and each game's `.upshift\*.json` to
+    `data\backups\before-<version>`. `DataBackup.Format` (1) is raised only when a version writes something an older one would
+    misread; going back to Stable then restores the settings files (not the game records: that version must handle those).
+    `SettingsStore.Read` drops only the settings it can't read.
+  - `package.ps1 -Tag v1.9.0-nightly.YYYYMMDD` makes a Nightly locally; `-TestBuild N` gives `x.y.z-test.N` (sorts above Nightlies).
+  - Tested: harness t14 12/12, 1.8.1's own Core reads the new settings and records with unknown fields, a real portable Nightly →
+    "Go back now" → 1.8.1 (settings kept, no bounce back).
+
 ## Next
 
 1. **DLSS 5 follow-ups:**

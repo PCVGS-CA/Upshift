@@ -41,6 +41,15 @@
                                     Keywords="app updates github version">
                         <ToggleSwitch x:Name="AutoCheckSwitch" OnContent="On" OffContent="Off" AutomationProperties.Name="Check for updates automatically" />
                     </h:SettingsCard>
+                    <h:SettingsCard Header="Update channel" Description="Nightly gets new features first and may have bugs." Keywords="nightly stable beta preview version upshift update">
+                        <StackPanel Spacing="4" HorizontalAlignment="Right">
+                            <ComboBox x:Name="ChannelBox" MinWidth="180" HorizontalAlignment="Right" SelectionChanged="Channel_Changed" AutomationProperties.Name="Update channel">
+                                <ComboBoxItem Content="Stable" />
+                                <ComboBoxItem Content="Nightly" />
+                            </ComboBox>
+                            <TextBlock x:Name="ChannelStatusText" FontSize="12" Foreground="{StaticResource SubtleTextBrush}" TextWrapping="Wrap" MaxWidth="320" Visibility="Collapsed" />
+                        </StackPanel>
+                    </h:SettingsCard>
                     <h:SettingsCard Header="Page at start-up" Description="Where Upshift opens." Keywords="start startup open library updates store">
                         <ComboBox x:Name="StartPageBox" MinWidth="180" SelectionChanged="StartPage_Changed" AutomationProperties.Name="Page at start-up">
                             <ComboBoxItem Content="Library" Tag="library" />
