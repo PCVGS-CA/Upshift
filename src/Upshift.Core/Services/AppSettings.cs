@@ -12,6 +12,8 @@ public sealed class AppSettings
     /// <summary>Check GitHub for new releases at start-up (at most every 6 hours).</summary>
     public bool AutoCheckUpdates { get; set; } = true;
 
+    public bool RepairGameMods { get; set; }
+
     /// <summary>"Allow OptiScaler test builds": the official nightly builds, chosen per game. Off by default.</summary>
     public bool OptiScalerTestBuilds { get; set; }
 

@@ -59,6 +59,19 @@ public sealed partial class SettingsPage : Page
         Helpers.Sections.Bind(AdvancedFilesExpander, "settings.notUsedFiles");
         ShowScsKiller();
 
+        var repairGameMods = new ToggleSwitch { IsOn = AppServices.Settings.Current.RepairGameMods, OnContent = "On", OffContent = "Off" };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(repairGameMods, "Repair missing game mods");
+        repairGameMods.Toggled += (_, _) =>
+        {
+            var settings = AppServices.Settings.Current;
+            settings.RepairGameMods = repairGameMods.IsOn;
+            AppServices.Settings.Save(settings);
+        };
+        GeneralPanel.Children.Insert(1, new Helpers.SettingsCard
+        {
+            Header = "Repair missing game mods", Description = "Check on Play and after crashes. Restore known DLLs and install REFramework for supported OptiScaler games. Leave off for older non-RT builds.",
+            Keywords = "DLL REFramework crash restore", Action = repairGameMods
+        });
         BuildHiddenRows();
         Helpers.Sections.Bind(HiddenExpander, "settings.hiddenGames");
         Helpers.Sections.Bind(OverlayExpander, "settings.overlay");
@@ -255,6 +268,7 @@ public sealed partial class SettingsPage : Page
         s.OverlayItems = null;
         s.Fsr4ModelDefault = fresh.Fsr4ModelDefault;
         s.TestBuildAutoUpdate = fresh.TestBuildAutoUpdate;
+        s.RepairGameMods = fresh.RepairGameMods;
         s.StoreAutoUpdate = fresh.StoreAutoUpdate;
         s.OpenSections = new();
         s.SettingsCategory = "advanced";

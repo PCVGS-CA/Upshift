@@ -48,7 +48,7 @@ public abstract class CardPart : UserControl
 
 /// <summary>
 /// The Overview's game-specific notices: Capcom RE Engine games without REFramework (or "REFramework found"), and
-/// Battle.net games. Upshift never downloads or installs REFramework; it only says where to get it and checks again.
+/// Battle.net games.
 /// </summary>
 public sealed class GameNoticesView : CardPart
 {
@@ -110,7 +110,7 @@ public sealed class GameNoticesView : CardPart
         steps.Blocks.Add(p);
         body.Children.Add(steps);
         body.Children.Add(Text("After a game update the game may crash at start until REFramework is updated too. Removing OptiScaler gets it running again. " +
-                               "Upshift never downloads or installs REFramework.", 12, subtle: true));
+                               "Play can install REFramework for supported games with OptiScaler from Upshift. See Settings > General.", 12, subtle: true));
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         var get = new Button { Content = "Get REFramework" };
