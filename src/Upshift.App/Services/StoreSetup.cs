@@ -40,6 +40,8 @@ public static class StoreSetup
         GameState Blocked(string why) => new(g, why, GameKind.Blocked, new());
         if (e.Games is { Count: > 0 } && !StoreGames.Matches(e, g)) return Blocked("Made for other games");
         if (g.HasAntiCheat) return Blocked("Anti-cheat: blocked");
+        if (MfgUnlocker.Pinned(e.Id) && g.Is64Bit == false) return Blocked("Requires a 64-bit game");
+        if (e.Id == "mfg-unlocker" && g.HasOptiScaler) return Blocked("Use the MFG Unlocker plugin with OptiScaler");
         if (g.TargetDir is null) return Blocked("The game's folder isn't known");
         if (StoreService.ForeignSetupsIn(g) is { Count: > 0 } foreign) return Blocked($"Set up by {ForeignSetups.Names(foreign)}: remove it there first");
         if (e.Type == StoreTypes.AuthorSetup && AuthorSetup.Blocked(AppServices.DataDir).TryGetValue(e.Id, out var unsafeWhy)) return Blocked($"Can't be managed safely on this PC: {unsafeWhy}");

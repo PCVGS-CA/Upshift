@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-02T18:00Z",
+  "updated": "2026-12-20T00:00Z",
   "notes": "The Upscaler Store for Upshift 1.8+ (store.json stays frozen for 1.7.0). Fetched from main like catalog.v2.json, used when newer than the built-in copy. Every entry is checked when loaded (StoreCatalog.Problems); one that breaks a rule is left out. Types: recipe, author-setup (Experimental only), user-supplied, app, driver-feature, link-only (no usable release yet), builtin. Recipe steps: download, extract (\"only\" limits what's unpacked), copy, rename, ini-set, user-file, requires, message. Paths: {GameFolder}, {OptiScalerFolder}, {UpshiftData}\\<entry id>. \"needs\": store:<id>, runtime:<id> (vcredist-x64, dotnet-desktop-<n>, reshade-addon only), driver:<vendor>>=<version>, sdk:<id>, user-file:<name>, game:<dlss-fg|dx12|dx11|vulkan|step:text>, os:<build>, gpu:<vendor>[/<generation>]; \"@gpu:…\" limits a need to some cards. \"verify\": {logs, success, errors[{text, says}]}. \"role\": driver-override / driver-scaling / whole-screen (used by \"Best option for this game\"). \"provides\": [\"upscaler\"|\"framegen\"] with \"select\": {kind: {label, ini[], options[{label, ini[]}]}}. \"games\": [{title, steam, gog, epic, exe}] makes it game-specific. Bump \"updated\" with every change.",
   "entries": [
     {
@@ -444,6 +444,127 @@
           }
         ]
       }
+    },
+    {
+      "id": "mfg-unlocker",
+      "name": "MFG Unlocker (standalone)",
+      "author": "dashdogy",
+      "repo": "https://github.com/dashdogy/MFG-Unlocker",
+      "license": "MIT; third-party components under their own licences",
+      "description": "DLSS Multi Frame Generation for RTX, experimental on RTX 20 and 30. Offline games only.",
+      "gpus": [
+        {
+          "vendor": "nvidia"
+        }
+      ],
+      "apis": [],
+      "status": "Experimental",
+      "type": "recipe",
+      "notes": "Close the game before installing. Without OptiScaler. The game must load version.dll next to its main executable. Enable Frame Generation and press Backspace in game.",
+      "recipe": [
+        {
+          "type": "requires",
+          "values": [
+            "Upshift 1.8"
+          ]
+        },
+        {
+          "type": "download",
+          "id": "mod",
+          "asset": "^MFGUnlocker-v1\\.7\\.3\\.zip$",
+          "tag": "v1.7.3",
+          "sha256": "004a22747fd00aa0ea906b5d9a6f2f7ef35578631b7f3849da73cba811cd1222"
+        },
+        {
+          "type": "extract",
+          "from": "mod",
+          "only": [
+            "MFGUnlocker.dll"
+          ]
+        },
+        {
+          "type": "copy",
+          "from": "mod:MFGUnlocker.dll",
+          "to": "{GameFolder}\\version.dll"
+        }
+      ],
+      "needs": []
+    },
+    {
+      "id": "mfg-plugin",
+      "name": "MFG Unlocker (OptiScaler 10)",
+      "author": "dashdogy",
+      "repo": "https://github.com/dashdogy/MFG-Unlocker",
+      "license": "MIT; third-party components under their own licences",
+      "description": "DLSS Multi Frame Generation for RTX, experimental on RTX 20 and 30. Offline games only.",
+      "gpus": [
+        {
+          "vendor": "nvidia"
+        }
+      ],
+      "apis": [],
+      "status": "Experimental",
+      "type": "recipe",
+      "notes": "Close the game before installing. Requires OptiScaler 10 nightly-20261122 or newer. Enables ASI plugins and selects DLSSG output. Use Override DLSSG Ratio in the menu.",
+      "recipe": [
+        {
+          "type": "requires",
+          "values": [
+            "Upshift 1.8",
+            "OptiScaler from Upshift"
+          ]
+        },
+        {
+          "type": "download",
+          "id": "mod",
+          "asset": "^MFGUnlocker-v1\\.7\\.3\\.zip$",
+          "tag": "v1.7.3",
+          "sha256": "004a22747fd00aa0ea906b5d9a6f2f7ef35578631b7f3849da73cba811cd1222"
+        },
+        {
+          "type": "extract",
+          "from": "mod",
+          "only": [
+            "MFGUnlocker.dll"
+          ]
+        },
+        {
+          "type": "copy",
+          "from": "mod:MFGUnlocker.dll",
+          "to": "{OptiScalerFolder}\\plugins\\MFGUnlocker.asi"
+        },
+        {
+          "type": "ini-set",
+          "file": "{GameFolder}\\OptiScaler.ini",
+          "section": "Plugins",
+          "key": "LoadAsiPlugins",
+          "value": "true"
+        },
+        {
+          "type": "ini-set",
+          "file": "{GameFolder}\\OptiScaler.ini",
+          "section": "FrameGen",
+          "key": "Enabled",
+          "value": "true"
+        },
+        {
+          "type": "ini-set",
+          "file": "{GameFolder}\\OptiScaler.ini",
+          "section": "FrameGen",
+          "key": "FGInput",
+          "value": "dlssg"
+        },
+        {
+          "type": "ini-set",
+          "file": "{GameFolder}\\OptiScaler.ini",
+          "section": "FrameGen",
+          "key": "FGOutput",
+          "value": "DLSSG"
+        }
+      ],
+      "needs": [
+        "store:optiscaler-test-builds"
+      ]
     },
     {
       "id": "optipatcher",

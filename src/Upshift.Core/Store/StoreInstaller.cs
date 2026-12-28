@@ -135,6 +135,7 @@ public static partial class OptiScalerInstaller
     public static string? StoreRequirementProblem(StoreEntry entry, string target, StoreContext ctx)
     {
         var manifest = ReadManifest(target);
+        if (MfgUnlocker.Pinned(entry.Id) && MfgUnlocker.Problem(entry, target, manifest) is { } problem) return problem;
         foreach (var value in (entry.Recipe ?? new()).Where(s => s.Type == "requires").SelectMany(s => s.Values ?? new()))
         {
             if (value == "OptiScaler from Upshift" && manifest is not { Removed: false }) return "Needs OptiScaler installed by Upshift.";
@@ -388,6 +389,11 @@ public static partial class OptiScalerInstaller
         Stack<Action> undo, InstallLog log, bool userFile = false)
     {
         var name = Path.GetFileName(to);
+        if (MfgUnlocker.Pinned(entry.Id))
+        {
+            if (File.Exists(to)) throw new IOException($"{name} already exists. Nothing was overwritten.");
+            MfgUnlocker.CheckFile(from);
+        }
         if (!userFile)
         {
             if (StoreCatalog.IsNeverDownloaded(name) || StoreCatalog.IsNeverDownloaded(from))

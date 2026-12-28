@@ -287,6 +287,32 @@ public sealed partial class LibraryViewModel : ObservableObject
     public Task<InstallResult?> SwitchBackAsync(GameCardViewModel card) =>
         RunGameUpdateAsync(card, p => GameUpdates.SwitchBackAsync(card.Info, p));
 
+    public Task<InstallResult?> ChangeMfgAsync(GameCardViewModel card, Core.Store.StoreEntry entry, bool enable) =>
+        RunGameUpdateAsync(card, async progress =>
+        {
+            var game = card.Info;
+            if (!enable) return await StoreService.RemoveAsync(game, entry.Id, progress);
+            var previous = AnrGames.InGame(game);
+            if (previous is { Legacy: true })
+                return new InstallResult { Message = "Switch back from legacy ANR first." };
+            if (previous is not null)
+            {
+                // Download before removing ANR, so a network failure leaves the current mode intact.
+                await StoreService.DownloadAsync(entry, progress);
+                var removed = await AnrGames.RemoveAsync(game, progress);
+                if (!removed.Success) return removed;
+            }
+            InstallResult result;
+            try { result = await StoreSetup.SetUpAsync(entry, game, progress); }
+            catch (Exception ex) { result = new InstallResult { Message = Helpers.ScreenText.Clean(ex.Message) }; }
+            if (!result.Success && previous is not null && AnrGames.Entry is { } anr)
+            {
+                var restored = await StoreService.AddAsync(anr, game, progress, previous.Version);
+                if (!restored.Success) result.Message += " ANR: " + restored.Message;
+            }
+            return result;
+        });
+
     /// <summary>ANR (experimental) as the game's frame generation: the newest release, downloaded the first time.</summary>
     public Task<InstallResult?> AddAnrAsync(GameCardViewModel card) => RunGameUpdateAsync(card, p => AnrGames.AddAsync(card.Info, p));
 
