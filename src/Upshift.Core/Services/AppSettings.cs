@@ -9,6 +9,8 @@ public sealed class AppSettings
     /// <summary>Optional. When set, SteamGridDB is used as the last cover art source.</summary>
     public string? SteamGridDbKey { get; set; }
 
+    public bool BlackTheme { get; set; }
+
     /// <summary>Check GitHub for new releases at start-up (at most every 6 hours).</summary>
     public bool AutoCheckUpdates { get; set; } = true;
 
