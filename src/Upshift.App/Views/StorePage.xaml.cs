@@ -67,7 +67,7 @@ public sealed partial class StorePage : Page
             && (FitsSwitch?.IsOn != true || StoreService.WorksOnThisPc(e))
             && (status.Length == 0 || e.Status == status)
             && (type.Length == 0 || e.Type == type)
-            && (search.Length == 0 || $"{e.Name} {e.Author} {e.Description} {e.Notes}".Contains(search, StringComparison.CurrentCultureIgnoreCase)));
+            && (search.Length == 0 || $"{e.Name} {e.Author} {e.Description} {e.Notes} {UiText.T(e.Description)} {UiText.T(e.Name)}".Contains(search, StringComparison.CurrentCultureIgnoreCase)));
     }
 
     private void Fill()
@@ -92,7 +92,7 @@ public sealed partial class StorePage : Page
                 // Projects without a downloadable release: kept apart, collapsed, below everything that installs.
                 var expander = new Expander
                 {
-                    Header = $"{section} ({inSection.Count})", Content = grid, HorizontalAlignment = HorizontalAlignment.Stretch,
+                    Header = $"{UiText.T(section)} ({inSection.Count})", Content = grid, HorizontalAlignment = HorizontalAlignment.Stretch,
                     HorizontalContentAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 10, 0, 0)
                 };
                 AutomationProperties.SetName(expander, section);
@@ -100,11 +100,11 @@ public sealed partial class StorePage : Page
                 Cards.Children.Add(expander);
                 continue;
             }
-            Cards.Children.Add(new TextBlock { Text = section, FontSize = 18, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 10, 0, 0) });
+            Cards.Children.Add(new TextBlock { Text = UiText.T(section), FontSize = 18, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 10, 0, 0) });
             Cards.Children.Add(grid);
         }
         var all = StoreService.Store.Entries.Count;
-        CountText.Text = list.Count == all ? $"{all} entries" : $"{list.Count} of {all} entries"
+        CountText.Text = UiText.Russian ? $"Показано {list.Count} из {all}" : list.Count == all ? $"{all} entries" : $"{list.Count} of {all} entries"
                          + (FitsSwitch.IsOn && list.Count < all ? " (Works on my PC is on)" : "");
         if (_selected is null || !list.Contains(_selected)) _selected = list.FirstOrDefault();
         ShowDetail();
@@ -115,17 +115,17 @@ public sealed partial class StorePage : Page
     private FrameworkElement CardFor(StoreEntry e)
     {
         // A fixed height: GridView gives every item the first one's size, so a taller card would be cut off at the bottom.
-        var grid = new Grid { Width = 310, Height = 168, Padding = new Thickness(14, 12, 14, 12), RowSpacing = 4, Tag = e };
+        var grid = new Grid { Width = 310, Height = 186, Padding = new Thickness(14, 12, 14, 12), RowSpacing = 4, Tag = e };
         for (var i = 0; i < 5; i++) grid.RowDefinitions.Add(new RowDefinition { Height = i == 1 ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
         var title = new Grid { ColumnSpacing = 8 };
         title.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         title.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        title.Children.Add(new TextBlock { Text = e.Name, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+        title.Children.Add(new TextBlock { Text = UiText.T(e.Name), FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
         var badge = Badge(e.Status);
         Grid.SetColumn(badge, 1);
         title.Children.Add(badge);
         grid.Children.Add(title);
-        var description = new TextBlock { Text = e.Description, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis, FontSize = 13 };
+        var description = new TextBlock { Text = UiText.T(e.Description), TextWrapping = TextWrapping.Wrap, MaxLines = 3, TextTrimming = TextTrimming.CharacterEllipsis, FontSize = 13 };
         Grid.SetRow(description, 1);
         grid.Children.Add(description);
         var gpus = OneLine(StoreTags.Gpus(e), 12);
@@ -157,7 +157,7 @@ public sealed partial class StorePage : Page
         };
     }
 
-    private static TextBlock OneLine(string text, double size) => new() { Text = text, FontSize = size, TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap };
+    private static TextBlock OneLine(string text, double size) => new() { Text = UiText.T(text), FontSize = size, TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap };
 
     /// <summary>Every card's main button.</summary>
     private Button MainAction(StoreEntry e)
@@ -174,7 +174,7 @@ public sealed partial class StorePage : Page
             StoreTypes.LinkOnly => "Open page",
             _ => "Add to a game"
         };
-        var button = new Button { Content = label, Padding = new Thickness(12, 4, 12, 4) };
+        var button = new Button { Content = UiText.T(label), Padding = new Thickness(12, 4, 12, 4) };
         if (label is "Get" or "Add to a game" or "Get on Steam" or "Run setup") button.Style = (Style)Application.Current.Resources["AccentButtonStyle"];
         AutomationProperties.SetName(button, $"{label}: {e.Name}");
         button.Click += async (_, _) =>
@@ -213,7 +213,7 @@ public sealed partial class StorePage : Page
     {
         CornerRadius = new CornerRadius(4), Padding = new Thickness(6, 1, 6, 1), VerticalAlignment = VerticalAlignment.Top,
         Background = Ui.Brush(status switch { "Stable" => "#1F6F43", "Beta" => "#7A5A00", _ => "#8A2B2B" }),
-        Child = new TextBlock { Text = status, FontSize = 11, Foreground = new SolidColorBrush(Microsoft.UI.Colors.White) }
+        Child = new TextBlock { Text = UiText.Status(status), FontSize = 11, Foreground = new SolidColorBrush(Microsoft.UI.Colors.White) }
     };
 
     private void Card_Click(object sender, ItemClickEventArgs e)
@@ -235,22 +235,22 @@ public sealed partial class StorePage : Page
         Detail.Children.Clear();
         if (_selected is not { } e)
         {
-            Detail.Children.Add(new TextBlock { Text = "Nothing matches. Turn off Works on my PC to see everything.", TextWrapping = TextWrapping.Wrap });
+            Detail.Children.Add(new TextBlock { Text = UiText.Russian ? "Ничего не найдено. Отключите фильтр «Для моего ПК»." : "Nothing matches. Turn off Works on my PC to see everything.", TextWrapping = TextWrapping.Wrap });
             return;
         }
         var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        head.Children.Add(new TextBlock { Text = e.Name, FontSize = 20, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, MaxWidth = 300 });
+        head.Children.Add(new TextBlock { Text = UiText.T(e.Name), FontSize = 20, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, MaxWidth = 250 });
         head.Children.Add(Badge(e.Status));
         Detail.Children.Add(head);
-        Detail.Children.Add(new TextBlock { Text = $"by {e.Author} · {StoreTypes.Label(e.Type)}", Foreground = Subtle(), TextWrapping = TextWrapping.Wrap });
-        Detail.Children.Add(new TextBlock { Text = e.Description, TextWrapping = TextWrapping.Wrap });
-        Detail.Children.Add(new TextBlock { Text = $"{StoreTags.Gpus(e)} · {StoreTags.Apis(e)}", FontSize = 12, TextWrapping = TextWrapping.Wrap });
-        if (e.Notes is { Length: > 0 } notes) Detail.Children.Add(new TextBlock { Text = notes, TextWrapping = TextWrapping.Wrap, FontSize = 13 });
-        Detail.Children.Add(new TextBlock { Text = $"Licence: {e.License}", Foreground = Subtle() });
+        Detail.Children.Add(new TextBlock { Text = $"{e.Author} · {UiText.T(StoreTypes.Label(e.Type))}", Foreground = Subtle(), TextWrapping = TextWrapping.Wrap });
+        Detail.Children.Add(new TextBlock { Text = UiText.T(e.Description), TextWrapping = TextWrapping.Wrap });
+        Detail.Children.Add(new TextBlock { Text = $"{UiText.T(StoreTags.Gpus(e))} · {UiText.T(StoreTags.Apis(e))}", FontSize = 12, TextWrapping = TextWrapping.Wrap });
+        if (e.Notes is { Length: > 0 } notes) Detail.Children.Add(new TextBlock { Text = UiText.T(notes), TextWrapping = TextWrapping.Wrap, FontSize = 13 });
+        Detail.Children.Add(new TextBlock { Text = $"{UiText.T("Licence")}: {e.License}", Foreground = Subtle() });
         if (!StoreService.WorksOnThisPc(e)) Detail.Children.Add(new InfoBar { IsOpen = true, IsClosable = false, Severity = InfoBarSeverity.Informational, Message = "Not for the graphics card in this PC." });
 
         var linkText = e.Type is StoreTypes.DriverFeature || e.Section == StoreTypes.DriverSection ? "Open page" : "Open project page";
-        var link = new HyperlinkButton { Content = linkText, NavigateUri = new Uri(e.Repo), Padding = new Thickness(0) };
+        var link = new HyperlinkButton { Content = UiText.T(linkText), NavigateUri = new Uri(e.Repo), Padding = new Thickness(0) };
         AutomationProperties.SetName(link, linkText);
         Detail.Children.Add(link);
 
@@ -268,8 +268,8 @@ public sealed partial class StorePage : Page
         }
     }
 
-    private static TextBlock Line(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap, FontSize = 13, Foreground = Subtle() };
-    private static TextBlock Heading(string text) => new() { Text = text, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 0) };
+    private static TextBlock Line(string text) => new() { Text = UiText.T(text), TextWrapping = TextWrapping.Wrap, FontSize = 13, Foreground = Subtle() };
+    private static TextBlock Heading(string text) => new() { Text = UiText.T(text), FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 0) };
     private static Style Accent => (Style)Application.Current.Resources["AccentButtonStyle"];
 
     // ---- builtin: Upshift's own panels ----
@@ -288,10 +288,10 @@ public sealed partial class StorePage : Page
         }
         var open = new Button
         {
-            Content = e.Builtin switch
+            Content = UiText.T(e.Builtin switch
             {
                 "upscaler-files" => "Open the Updates page", "testbuilds" => "Open Settings > OptiScaler", _ => "Open the Library"
-            }
+            })
         };
         AutomationProperties.SetName(open, "Open in Upshift");
         open.Click += (_, _) => OpenBuiltin(e);
@@ -355,7 +355,7 @@ public sealed partial class StorePage : Page
         {
             var installed = Core.Discovery.SteamSource.AppInstalled(steamId);
             Detail.Children.Add(Checkmark(installed, installed ? "Installed through Steam" : "Not installed"));
-            var open = new Button { Content = installed ? "Open" : "Get on Steam", Style = Accent };
+            var open = new Button { Content = UiText.T(installed ? "Open" : "Get on Steam"), Style = Accent };
             AutomationProperties.SetName(open, installed ? $"Open {e.Name}" : "Get on Steam");
             open.Click += async (_, _) => { if (StoreService.OpenApp(e) is { } why) await Message($"{e.Name} didn't open", why); };
             buttons.Children.Add(open);
@@ -372,20 +372,20 @@ public sealed partial class StorePage : Page
         }
         if (StoreNeeds.For(e).Count > 0)
         {
-            Detail.Children.Add(new TextBlock { Text = "What it needs", FontSize = 13, FontWeight = FontWeights.SemiBold });
+            Detail.Children.Add(new TextBlock { Text = UiText.T("What it needs"), FontSize = 13, FontWeight = FontWeights.SemiBold });
             NeedsPanel(e, status);
         }
         Detail.Children.Add(Checkmark(app is not null, app is null ? "Not in Upshift's folder" : $"Version {app.Version}" + (app.Released is { } r ? $" ({r.LocalDateTime:d MMM yyyy})" : "")));
         if (app is null)
         {
-            var get = new Button { Content = "Get", Style = Accent, IsEnabled = !_busy };
+            var get = new Button { Content = UiText.T("Get"), Style = Accent, IsEnabled = !_busy };
             AutomationProperties.SetName(get, $"Get {e.Name}");
             get.Click += async (_, _) => await GetAppAsync(e);
             buttons.Children.Add(get);
         }
         else
         {
-            var open = new Button { Content = "Open", Style = Accent };
+            var open = new Button { Content = UiText.T("Open"), Style = Accent };
             AutomationProperties.SetName(open, $"Open {e.Name}");
             open.Click += async (_, _) => { if (StoreService.OpenApp(e) is { } why) await Message($"{e.Name} didn't open", why); };
             buttons.Children.Add(open);
@@ -395,7 +395,7 @@ public sealed partial class StorePage : Page
                 update.Click += async (_, _) => await GetAppAsync(e);
                 buttons.Children.Add(update);
             }
-            var remove = new Button { Content = "Remove", IsEnabled = !_busy };
+            var remove = new Button { Content = UiText.T("Remove"), IsEnabled = !_busy };
             AutomationProperties.SetName(remove, $"Remove {e.Name}");
             remove.Click += async (_, _) =>
             {
@@ -418,7 +418,7 @@ public sealed partial class StorePage : Page
     {
         if (StoreNeeds.For(e).Count > 0)
         {
-            Detail.Children.Add(new TextBlock { Text = "What it needs", FontSize = 13, FontWeight = FontWeights.SemiBold });
+            Detail.Children.Add(new TextBlock { Text = UiText.T("What it needs"), FontSize = 13, FontWeight = FontWeights.SemiBold });
             NeedsPanel(e, status);
         }
         var program = StoreService.InstalledProgram(e);
@@ -426,7 +426,7 @@ public sealed partial class StorePage : Page
         Detail.Children.Add(Checkmark(program is not null, program is null ? $"{e.Name} isn't installed" : $"{e.Name} is installed"));
         if (program is not null)
         {
-            var open = new Button { Content = "Open", Style = Accent };
+            var open = new Button { Content = UiText.T("Open"), Style = Accent };
             AutomationProperties.SetName(open, $"Open {e.Name}");
             open.Click += async (_, _) => { if (StoreService.OpenApp(e) is { } why) await Message($"{e.Name} didn't open", why); };
             buttons.Children.Add(open);
@@ -460,7 +460,7 @@ public sealed partial class StorePage : Page
             };
             buttons.Children.Add(remove);
         }
-        var check = new HyperlinkButton { Content = "Check again", Padding = new Thickness(0) };
+        var check = new HyperlinkButton { Content = UiText.T("Check again"), Padding = new Thickness(0) };
         check.Click += (_, _) => ShowDetail();
         Detail.Children.Add(buttons);
         Detail.Children.Add(check);
@@ -520,7 +520,7 @@ public sealed partial class StorePage : Page
             foreach (var state in blocked) list.Children.Add(GameRow(e, state, status));
             var expander = new Expander
             {
-                Header = $"{blocked.Count} game{(blocked.Count == 1 ? "" : "s")} can't take it", Content = list,
+                Header = UiText.Russian ? $"Несовместимые игры ({blocked.Count})" : $"{blocked.Count} game{(blocked.Count == 1 ? "" : "s")} can't take it", Content = list,
                 HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch
             };
             AutomationProperties.SetName(expander, "Games that can't take it");
@@ -553,14 +553,14 @@ public sealed partial class StorePage : Page
         var plan = StoreNeedsService.PlanFor(e);
         if (plan.Steps.Count > 0)
         {
-            var all = new Button { Content = "Get everything", Style = Accent, IsEnabled = !_busy };
+            var all = new Button { Content = UiText.T("Get everything"), Style = Accent, IsEnabled = !_busy };
             AutomationProperties.SetName(all, $"Get everything for {e.Name}");
             all.Click += async (_, _) => await GetEverythingAsync(e, status);
             buttons.Children.Add(all);
         }
         if (checks.Any(c => !c.Done && !c.Automatic && !c.PerGame))
         {
-            var again = new Button { Content = "Check again", IsEnabled = !_busy };
+            var again = new Button { Content = UiText.T("Check again"), IsEnabled = !_busy };
             again.Click += (_, _) => { AppServices.RefreshDriver(); ShowDetail(); };
             buttons.Children.Add(again);
         }
@@ -617,7 +617,7 @@ public sealed partial class StorePage : Page
         texts.Children.Add(new TextBlock { Text = state.Game.Name, TextTrimming = TextTrimming.CharacterEllipsis });
         var line = new TextBlock
         {
-            Text = (state.Kind switch { StoreSetup.GameKind.Ready or StoreSetup.GameKind.Added => "✓ ", StoreSetup.GameKind.Blocked => "✗ ", _ => "• " }) + state.Status,
+            Text = (state.Kind switch { StoreSetup.GameKind.Ready or StoreSetup.GameKind.Added => "✓ ", StoreSetup.GameKind.Blocked => "✗ ", _ => "• " }) + UiText.T(state.Status),
             FontSize = 12, Foreground = Subtle(), TextWrapping = TextWrapping.Wrap
         };
         if (state.Steps.Count > 0) ToolTipService.SetToolTip(line, "Set up will:\n" + string.Join("\n", state.Steps.Select((s, i) => $"{i + 1}. {s}")));
@@ -627,9 +627,9 @@ public sealed partial class StorePage : Page
 
         Button? button = state.Kind switch
         {
-            StoreSetup.GameKind.Ready => new Button { Content = e.Type == StoreTypes.AuthorSetup ? "Run setup" : "Add", Style = Accent },
-            StoreSetup.GameKind.SetUp => new Button { Content = "Set up", Style = Accent },
-            StoreSetup.GameKind.Added => new Button { Content = StoreSetup.RecordFor(state.Game, e) is null ? "Remove" : "Undo set-up" },
+            StoreSetup.GameKind.Ready => new Button { Content = UiText.T(e.Type == StoreTypes.AuthorSetup ? "Run setup" : "Add"), Style = Accent },
+            StoreSetup.GameKind.SetUp => new Button { Content = UiText.T("Set up"), Style = Accent },
+            StoreSetup.GameKind.Added => new Button { Content = UiText.T(StoreSetup.RecordFor(state.Game, e) is null ? "Remove" : "Undo set-up") },
             _ => null
         };
         if (button is null) return row;
@@ -842,7 +842,7 @@ public sealed partial class StorePage : Page
     private async Task<bool> Confirm(string title, string text, string yes) =>
         await new ContentDialog
         {
-            XamlRoot = XamlRoot, Title = title, PrimaryButtonText = yes, CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Primary,
+            XamlRoot = XamlRoot, Title = title, PrimaryButtonText = yes, CloseButtonText = UiText.T("Cancel"), DefaultButton = ContentDialogButton.Primary,
             Content = new ScrollViewer { Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true }, MaxHeight = 420 }
         }.ShowAsync() == ContentDialogResult.Primary;
 

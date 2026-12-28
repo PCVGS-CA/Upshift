@@ -37,7 +37,10 @@ public partial class SettingsCard : Grid
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _description.Foreground = Res("SubtleTextBrush");
         _tip.Foreground = Res("SubtleTextBrush");
-        var line = new StackPanel { Orientation = Orientation.Horizontal };
+        var line = new Grid { HorizontalAlignment = HorizontalAlignment.Left };
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(_tip, 1);
         line.Children.Add(_description);
         line.Children.Add(_tip);
         _texts.Children.Add(_header);

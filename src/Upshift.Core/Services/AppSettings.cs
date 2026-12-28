@@ -6,6 +6,14 @@ namespace Upshift.Core.Services;
 /// <summary>User preferences, saved as settings.json in the app data folder.</summary>
 public sealed class AppSettings
 {
+    public string Language { get; set; } = "auto";
+    public bool UseRussian(System.Globalization.CultureInfo system) => Language switch
+    {
+        "ru" => true,
+        "en" => false,
+        _ => system.TwoLetterISOLanguageName is "ru" or "uk" or "be"
+    };
+
     /// <summary>Optional. When set, SteamGridDB is used as the last cover art source.</summary>
     public string? SteamGridDbKey { get; set; }
 

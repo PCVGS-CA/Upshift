@@ -40,6 +40,15 @@ public sealed partial class SettingsPage : Page
                                     ?? StartPageBox.Items[0];
         _startPageReady = true;
         SteamGridDbKeyBox.Password = AppServices.Settings.Current.SteamGridDbKey ?? "";
+        LanguageBox.SelectedItem = LanguageBox.Items.OfType<ComboBoxItem>()
+            .FirstOrDefault(item => (string)item.Tag == AppServices.Settings.Current.Language) ?? LanguageBox.Items[0];
+        LanguageBox.SelectionChanged += (_, _) =>
+        {
+            if (LanguageBox.SelectedItem is not ComboBoxItem { Tag: string language }) return;
+            var settings = AppServices.Settings.Current;
+            settings.Language = language;
+            AppServices.Settings.Save(settings);
+        };
         AutoCheckSwitch.IsOn = AppServices.Settings.Current.AutoCheckUpdates;
         AutoCheckSwitch.Toggled += AutoCheck_Toggled;
         _loadingTestBuilds = true;
@@ -78,8 +87,9 @@ public sealed partial class SettingsPage : Page
 
     private void BuildCategories()
     {
-        foreach (var (id, title, glyph) in Categories)
+        foreach (var (id, english, glyph) in Categories)
         {
+            var title = UiText.T(english);
             var item = new ListViewItem
             {
                 Tag = id,
@@ -177,7 +187,7 @@ public sealed partial class SettingsPage : Page
         if (args.Reason != AutoSuggestionBoxTextChangeReason.UserInput) return;
         var text = sender.Text.Trim();
         sender.ItemsSource = text.Length == 0 ? null
-            : Matches(text).Select(m => $"{m.Header} · {Categories.First(c => c.Id == m.Category).Title}").Distinct().Take(12).ToList();
+            : Matches(text).Select(m => $"{m.Header} · {UiText.T(Categories.First(c => c.Id == m.Category).Title)}").Distinct().Take(12).ToList();
     }
 
     private void Search_SuggestionChosen(AutoSuggestBox sender, AutoSuggestBoxSuggestionChosenEventArgs args)
@@ -231,18 +241,19 @@ public sealed partial class SettingsPage : Page
     {
         var answer = await ShowDialogAsync(new ContentDialog
         {
-            XamlRoot = XamlRoot, Title = "Reset settings?",
+            XamlRoot = XamlRoot, Title = UiText.T("Reset settings?"),
             Content = new TextBlock
             {
                 TextWrapping = TextWrapping.Wrap,
                 Text = "Switches, choices and remembered layout go back to their defaults. Your files, hidden games, the SteamGridDB key " +
                        "and everything installed in games stay as they are. Test builds and ANR stay allowed while a game uses them."
             },
-            PrimaryButtonText = "Reset", CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Close
+            PrimaryButtonText = "Reset", CloseButtonText = UiText.T("Cancel"), DefaultButton = ContentDialogButton.Close
         });
         if (answer != ContentDialogResult.Primary) return;
         var s = AppServices.Settings.Current;
         var fresh = new Core.Services.AppSettings();
+        s.Language = fresh.Language;
         s.AutoCheckUpdates = fresh.AutoCheckUpdates;
         s.StartPage = fresh.StartPage;
         s.CatalogUrl = fresh.CatalogUrl;
@@ -297,7 +308,7 @@ public sealed partial class SettingsPage : Page
             // Said once, the first time it's turned on.
             await new ContentDialog
             {
-                XamlRoot = XamlRoot, Title = "ANR frame generation (beta)", CloseButtonText = "OK",
+                XamlRoot = XamlRoot, Title = UiText.T("ANR frame generation (beta)"), CloseButtonText = "OK",
                 Content = new TextBlock { Text = Upshift.Core.Install.Anr.Notice, TextWrapping = TextWrapping.Wrap }
             }.ShowAsync();
             settings.AnrNoticeShown = true;
@@ -366,7 +377,7 @@ public sealed partial class SettingsPage : Page
     {
         HiddenRows.Children.Clear();
         var hidden = AppServices.Settings.Current.HiddenGames.OrderBy(h => h.Value, StringComparer.CurrentCultureIgnoreCase).ToList();
-        HiddenExpander.Description = hidden.Count == 0 ? "None hidden." : $"{hidden.Count} hidden. They're still scanned; they just don't show up.";
+        HiddenExpander.Description = hidden.Count == 0 ? UiText.T("None hidden.") : UiText.Russian ? $"Скрыто игр: {hidden.Count}" : $"{hidden.Count} hidden. They're still scanned; they just don't show up.";
         if (hidden.Count == 0)
         {
             HiddenRows.Children.Add(new TextBlock { Text = "No games are hidden.", FontSize = 12, Foreground = Brush("SubtleTextBrush") });
@@ -477,7 +488,7 @@ public sealed partial class SettingsPage : Page
                 if (_searches.TryGetValue(kind, out var s) && s.Running) s.Cts.Cancel();
                 else await FindUserFileAsync(kind);
             };
-            var remove = new Button { Content = "Remove", IsEnabled = info is not null };
+            var remove = new Button { Content = UiText.T("Remove"), IsEnabled = info is not null };
             remove.Click += async (_, _) =>
             {
                 if (kind == UserFileKind.DlssNr && !await AskAboutGamesUsingDlss5Async()) return;
@@ -572,7 +583,7 @@ public sealed partial class SettingsPage : Page
             answer = await new ContentDialog
             {
                 XamlRoot = XamlRoot, Title = "Also remove DLSS 5 from these games?", Content = list,
-                PrimaryButtonText = "Yes", SecondaryButtonText = "No", CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Close
+                PrimaryButtonText = UiText.T("Yes"), SecondaryButtonText = UiText.T("No"), CloseButtonText = UiText.T("Cancel"), DefaultButton = ContentDialogButton.Close
             }.ShowAsync();
         }
         finally { _dialogOpen = false; }
@@ -856,7 +867,7 @@ public sealed partial class SettingsPage : Page
         {
             await new ContentDialog
             {
-                XamlRoot = XamlRoot, Title = "OptiScaler test builds", CloseButtonText = "OK",
+                XamlRoot = XamlRoot, Title = UiText.T("OptiScaler test builds"), CloseButtonText = "OK",
                 Content = new TextBlock { Text = Services.TestBuilds.NoticeText, TextWrapping = TextWrapping.Wrap }
             }.ShowAsync();
             settings.TestBuildsNoticeShown = true;
@@ -968,7 +979,7 @@ public sealed partial class SettingsPage : Page
                            (Core.Detection.GameNotes.WarnBeforeRemoving(AppServices.EffectiveGpu?.Vendor) ? "\n\n" + Core.Detection.GameNotes.RemoveWarning : "")
                 }
             },
-            PrimaryButtonText = "Remove", CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Primary
+            PrimaryButtonText = UiText.T("Remove"), CloseButtonText = UiText.T("Cancel"), DefaultButton = ContentDialogButton.Primary
         });
         if (answer != ContentDialogResult.Primary) return;
 

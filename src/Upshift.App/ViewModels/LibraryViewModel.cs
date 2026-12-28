@@ -253,7 +253,7 @@ public sealed partial class LibraryViewModel : ObservableObject
         _all.Remove(card);
         Games.Remove(card);
         GameCount = Games.Count;
-        SearchPlaceholder = _all.Count == 1 ? "Search 1 game" : $"Search {_all.Count} games";
+        SearchPlaceholder = UiText.Russian ? $"Поиск игр ({_all.Count})" : _all.Count == 1 ? "Search 1 game" : $"Search {_all.Count} games";
         RefreshDlssNotice();
         RefreshUpscalerFilter();
         StatusText = $"{card.Name} is hidden. Settings > Hidden games brings it back.";
@@ -822,7 +822,7 @@ public sealed partial class LibraryViewModel : ObservableObject
         var selectedId = Selected?.Info.Id;
         _all.Clear();
         _all.AddRange(games.Where(g => !IsHidden(g.Id)).Select(g => new GameCardViewModel(g)));
-        SearchPlaceholder = _all.Count == 1 ? "Search 1 game" : $"Search {_all.Count} games";
+        SearchPlaceholder = UiText.Russian ? $"Поиск игр ({_all.Count})" : _all.Count == 1 ? "Search 1 game" : $"Search {_all.Count} games";
         ApplyFilter();
         Selected = selectedId is null ? null : _all.FirstOrDefault(g => g.Info.Id == selectedId);
         RefreshDlssNotice();

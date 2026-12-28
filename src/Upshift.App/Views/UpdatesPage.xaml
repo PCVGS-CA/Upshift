@@ -13,7 +13,7 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <StackPanel Spacing="2" VerticalAlignment="Center">
-                    <TextBlock Text="Updates" FontSize="26" FontWeight="SemiBold" />
+                    <TextBlock Text="{StaticResource UiUpdates}" FontSize="26" FontWeight="SemiBold" />
                     <!-- One line: "Checked <time> · <n> updates available"; the full result of the last check is in its tooltip -->
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <ProgressRing x:Name="CheckingRing" Width="14" Height="14" IsActive="False" Visibility="Collapsed" />
@@ -22,15 +22,15 @@
                     <TextBlock x:Name="CatalogText" FontSize="11" Foreground="{StaticResource SubtleTextBrush}" TextWrapping="Wrap" />
                 </StackPanel>
                 <Button Grid.Column="1" x:Name="CheckNowButton" Click="CheckNow_Click" VerticalAlignment="Top"
-                        AutomationProperties.Name="Check now">
+                        AutomationProperties.Name="{StaticResource UiCheckNow}">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <FontIcon Glyph="&#xE72C;" FontSize="14" />
-                        <TextBlock Text="Check now" />
+                        <TextBlock Text="{StaticResource UiCheckNow}" />
                     </StackPanel>
                 </Button>
             </Grid>
 
-            <InfoBar x:Name="RateLimitBar" IsClosable="False" Severity="Warning" Title="Can't check right now" Visibility="Collapsed" />
+            <InfoBar x:Name="RateLimitBar" IsClosable="False" Severity="Warning" Title="{StaticResource UiCanTCheckRightNow}" Visibility="Collapsed" />
 
             <!-- Upshift itself, in the same style as the component rows -->
             <Border CornerRadius="8" Padding="16,12" Background="{StaticResource CardSurfaceBrush}"
@@ -50,16 +50,16 @@
                 <StackPanel x:Name="DlssPanel" Spacing="6" />
             </Border>
 
-            <TextBlock Text="Used now" FontWeight="SemiBold" Margin="0,8,0,0" />
+            <TextBlock Text="{StaticResource UiUsedNow}" FontWeight="SemiBold" Margin="0,8,0,0" />
             <StackPanel x:Name="UsedNowPanel" Spacing="6" />
 
-            <Expander x:Name="LaterExpander" Header="Game upscaler files (DLSS, FSR, XeSS)" IsExpanded="False" Margin="0,8,0,0"
+            <Expander x:Name="LaterExpander" Header="{StaticResource UiGameUpscalerFilesDlssFsrXess}" IsExpanded="False" Margin="0,8,0,0"
                       HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
                 <StackPanel x:Name="LaterPanel" Spacing="6" />
             </Expander>
 
             <TextBlock FontSize="11" Foreground="{StaticResource SubtleTextBrush}" TextWrapping="Wrap"
-                       Text="Everything comes from each project's own GitHub releases; nothing is re-hosted. Stable is the version this app was tested with; Beta is the newest release, pre-releases included." />
+                       Text="{StaticResource UiEverythingComesFromEachProjectS}" />
         </StackPanel>
     </ScrollViewer>
 </Page>

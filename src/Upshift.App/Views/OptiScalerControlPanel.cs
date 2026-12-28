@@ -98,7 +98,7 @@ public sealed partial class OptiScalerOptionsView
     {
         var body = new StackPanel { Spacing = 12 };
         foreach (var c in SettingControls(card, ini, comments, gpu, "advanced")) body.Children.Add(c);
-        var edit = new Button { Content = "Edit OptiScaler.ini…" };
+        var edit = new Button { Content = UiText.Russian ? "Изменить OptiScaler.ini…" : "Edit OptiScaler.ini…" };
         AutomationProperties.SetName(edit, "Edit OptiScaler.ini");
         edit.Click += async (_, _) => await RawEditAsync(card, iniPath);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { edit } };
@@ -123,7 +123,7 @@ public sealed partial class OptiScalerOptionsView
 
     private static Expander Expanded(string header, string key, UIElement body)
     {
-        var expander = new Expander { Header = header, Content = body, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };
+        var expander = new Expander { Header = UiText.T(header), Content = body, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };
         AutomationProperties.SetName(expander, header);
         Helpers.Sections.Bind(expander, key);
         return expander;
@@ -144,7 +144,7 @@ public sealed partial class OptiScalerOptionsView
         AutomationProperties.SetName(text, "OptiScaler.ini text");
         var dialog = new ContentDialog
         {
-            XamlRoot = XamlRoot, Title = "Edit OptiScaler.ini", PrimaryButtonText = "Save", CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Close,
+            XamlRoot = XamlRoot, Title = "Edit OptiScaler.ini", PrimaryButtonText = UiText.T("Save"), CloseButtonText = UiText.T("Cancel"), DefaultButton = ContentDialogButton.Close,
             Content = new StackPanel
             {
                 Spacing = 8,

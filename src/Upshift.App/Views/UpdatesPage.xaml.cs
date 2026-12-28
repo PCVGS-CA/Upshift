@@ -112,7 +112,7 @@ public sealed partial class UpdatesPage : Page
         FrameworkElement action;
         if (state == AppUpdateState.NotInstalled)
         {
-            action = new HyperlinkButton { Content = "Releases on GitHub", NavigateUri = new Uri(AppInfo.RepoUrl + "/releases"), HorizontalAlignment = HorizontalAlignment.Right };
+            action = new HyperlinkButton { Content = UiText.T("Releases on GitHub"), NavigateUri = new Uri(AppInfo.RepoUrl + "/releases"), HorizontalAlignment = HorizontalAlignment.Right };
         }
         else
         {
@@ -125,19 +125,19 @@ public sealed partial class UpdatesPage : Page
                     button.Click += async (_, _) => await AppUpdates.DownloadAndRestartAsync();
                     break;
                 case AppUpdateState.Downloading:
-                    button.Content = "Downloading…";
+                    button.Content = UiText.T("Downloading…");
                     button.IsEnabled = false;
                     break;
                 case AppUpdateState.Checking:
-                    button.Content = "Checking…";
+                    button.Content = UiText.T("Checking…");
                     button.IsEnabled = false;
                     break;
                 case AppUpdateState.UpToDate:
-                    button.Content = "Up to date";
+                    button.Content = UiText.T("Up to date");
                     button.IsEnabled = false;
                     break;
                 default:
-                    button.Content = "Not checked yet";
+                    button.Content = UiText.T("Not checked yet");
                     button.IsEnabled = false;
                     break;
             }
@@ -206,7 +206,7 @@ public sealed partial class UpdatesPage : Page
         foreach (var app in StoreService.Store.Entries.Where(e => e.Type == Core.Store.StoreTypes.App && StoreService.AppInstalled(e) is not null))
             UsedNowPanel.Children.Add(StoreAppRow(app));
 
-        var more = new HyperlinkButton { Content = "Get more in the Upscaler Store", Padding = new Thickness(0) };
+        var more = new HyperlinkButton { Content = UiText.T("Get more in the Upscaler Store"), Padding = new Thickness(0) };
         AutomationName(more, "Get more in the Upscaler Store");
         more.Click += (_, _) => (App.MainAppWindow as MainWindow)?.ShowPage("store");
         UsedNowPanel.Children.Add(more);
@@ -256,7 +256,11 @@ public sealed partial class UpdatesPage : Page
         CheckingRing.IsActive = updates.IsChecking;
         CheckingRing.Visibility = updates.IsChecking ? Visibility.Visible : Visibility.Collapsed;
         var available = componentUpdates + candidates.Count;
-        CheckStatusText.Text = updates.IsChecking
+        CheckStatusText.Text = UiText.Russian
+            ? updates.IsChecking ? "Проверка GitHub…" :
+                (settings.LastUpdateCheckUtc is { } time ? $"Проверено {time.ToLocalTime():g}" : "Проверка ещё не выполнялась")
+                + $" · Доступно обновлений: {available}" + (settings.AutoCheckUpdates ? "" : " · Автопроверка выключена")
+            : updates.IsChecking
             ? "Checking GitHub…"
             : (settings.LastUpdateCheckUtc is { } last ? $"Checked {Checked(last.ToLocalTime())}" : "Not checked yet")
               + $" · {(available == 0 ? "no updates available" : available == 1 ? "1 update available" : $"{available} updates available")}"
@@ -269,7 +273,8 @@ public sealed partial class UpdatesPage : Page
         RateLimitBar.Message = limited is null ? "" : GitHubRateLimitException.MessageFor(limited);
 
         CatalogText.Text = AppServices.CatalogStatus
-                           ?? (AppServices.UsingRemoteCatalog
+                           ?? (UiText.Russian ? $"{(AppServices.UsingRemoteCatalog ? "Онлайн-каталог" : "Встроенный каталог")} · {AppServices.Catalog.Updated}"
+                               : AppServices.UsingRemoteCatalog
                                ? $"Using the online catalog (updated {AppServices.Catalog.Updated})."
                                : $"Using the built-in catalog (updated {AppServices.Catalog.Updated}).");
     }
@@ -289,7 +294,7 @@ public sealed partial class UpdatesPage : Page
         GamesPanel.Children.Add(new TextBlock
         {
             FontWeight = FontWeights.SemiBold,
-            Text = candidates.Count switch
+            Text = UiText.Russian ? (candidates.Count == 0 ? "Установлены последние версии OptiScaler" : $"Доступны обновления для игр: {candidates.Count}") : candidates.Count switch
             {
                 0 => $"All {installedByUs} game{(installedByUs == 1 ? "" : "s")} with OptiScaler from this app are up to date",
                 1 => "1 game can be updated",
@@ -316,7 +321,7 @@ public sealed partial class UpdatesPage : Page
         {
             var update = new Button
             {
-                Content = "Update selected",
+                Content = UiText.T("Update selected"),
                 Style = (Style)Application.Current.Resources["AccentButtonStyle"],
                 IsEnabled = !_updatingGames && !GameUpdates.IsBusy
             };
@@ -417,7 +422,7 @@ public sealed partial class UpdatesPage : Page
         {
             var update = new Button
             {
-                Content = "Update selected",
+                Content = UiText.T("Update selected"),
                 Style = (Style)Application.Current.Resources["AccentButtonStyle"],
                 IsEnabled = !_updatingDlss && !GameUpdates.IsBusy
             };
@@ -641,7 +646,7 @@ public sealed partial class UpdatesPage : Page
             AppServices.Updates.NotifyChanged(); // Library cards and the games list follow the channel
             if (settings.For(primary.Id).KeepUpdated) _ = DownloadKeptAsync();
         };
-        var keep = new ToggleSwitch { Header = "Keep updated", IsOn = pref.KeepUpdated, OnContent = "Download new releases", OffContent = "Off" };
+        var keep = new ToggleSwitch { Header = UiText.T("Keep updated"), IsOn = pref.KeepUpdated, OnContent = UiText.T("Download new releases"), OffContent = "Off" };
         state.Keep = keep;
         keep.Toggled += (_, _) =>
         {
@@ -734,7 +739,7 @@ public sealed partial class UpdatesPage : Page
         var stableText = stable.TrimStart('v');
 
         var body = new StackPanel { Spacing = 8 };
-        body.Children.Add(new TextBlock { Text = "Test builds", FontWeight = FontWeights.SemiBold });
+        body.Children.Add(new TextBlock { Text = UiText.T("Test builds"), FontWeight = FontWeights.SemiBold });
         body.Children.Add(new TextBlock { Text = "Untested development builds. May crash games.", FontSize = 12, Foreground = Brush("SystemFillColorCautionBrush") });
 
         if (on)

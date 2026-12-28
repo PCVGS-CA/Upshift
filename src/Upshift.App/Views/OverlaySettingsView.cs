@@ -110,7 +110,7 @@ public sealed class OverlaySettingsView : UserControl
             Spacing = 6, Margin = new Thickness(0, 4, 0, 4),
             Children =
             {
-                new Helpers.SettingsCard { Header = "Show overlay while measuring", Description = "Live figures on the game's screen; Shift+F10 hides it.", Action = show, Keywords = "overlay show" },
+                new Helpers.SettingsCard { Header = UiText.T("Show overlay while measuring"), Description = "Live figures on the game's screen; Shift+F10 hides it.", Action = show, Keywords = "overlay show" },
                 new Helpers.SettingsCard { Header = "Style", Description = "Full panel, or one line.", Action = style, Keywords = "overlay minimal full" },
                 new Helpers.SettingsCard { Header = "Corner", Description = "Where it sits on the game's screen.", Action = corner, Keywords = "overlay position" },
                 new Helpers.SettingsCard

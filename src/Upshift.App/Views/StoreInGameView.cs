@@ -58,7 +58,7 @@ public sealed class StoreInGameView : CardPart
                 row.Children.Add(line);
                 if (check.Kind is VerifyKind.Error or VerifyKind.NoSign)
                 {
-                    var report = new Button { Content = "Report a problem" };
+                    var report = new Button { Content = UiText.T("Report a problem") };
                     AutomationProperties.SetName(report, $"Report a problem with {installed.Name}");
                     report.Click += async (_, _) => { if (XamlRoot is not null) await ReportDialog.ShowAsync(XamlRoot, card); };
                     row.Children.Add(report);

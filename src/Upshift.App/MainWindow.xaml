@@ -29,7 +29,7 @@
         <InfoBar x:Name="AppUpdateBar" Grid.Row="1" Margin="16,0,16,8" IsOpen="False" Severity="Informational"
                  AutomationProperties.Name="App update">
             <InfoBar.ActionButton>
-                <Button Content="Restart to update" Click="RestartToUpdate_Click" />
+                <Button Content="{StaticResource UiRestartToUpdate}" Click="RestartToUpdate_Click" />
             </InfoBar.ActionButton>
         </InfoBar>
 
@@ -44,12 +44,12 @@
             SelectionChanged="Nav_SelectionChanged">
 
             <NavigationView.MenuItems>
-                <NavigationViewItem Content="Library" Tag="library" IsSelected="True">
+                <NavigationViewItem Content="{StaticResource UiLibrary}" Tag="library" IsSelected="True">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE8F1;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem x:Name="UpdatesNavItem" Content="Updates" Tag="updates">
+                <NavigationViewItem x:Name="UpdatesNavItem" Content="{StaticResource UiUpdates}" Tag="updates">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE895;" />
                     </NavigationViewItem.Icon>
@@ -59,17 +59,17 @@
                                    ToolTipService.ToolTip="A newer Upshift is available" />
                     </NavigationViewItem.InfoBadge>
                 </NavigationViewItem>
-                <NavigationViewItem Content="Store" Tag="store" AutomationProperties.Name="Upscaler Store">
+                <NavigationViewItem Content="{StaticResource UiStore}" Tag="store" AutomationProperties.Name="Upscaler Store">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE719;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="Settings" Tag="settings">
+                <NavigationViewItem Content="{StaticResource UiSettings}" Tag="settings">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE713;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="About" Tag="about">
+                <NavigationViewItem Content="{StaticResource UiAbout}" Tag="about">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE946;" />
                     </NavigationViewItem.Icon>
@@ -86,8 +86,8 @@
                                 HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                                 AutomationProperties.Name="This PC" ToolTipService.ToolTip="This PC">
                             <StackPanel Spacing="6">
-                                <TextBlock Text="Graphics card" FontSize="12" Foreground="{StaticResource SubtleTextBrush}" />
-                                <TextBlock x:Name="GpuNameText" Text="Detecting…" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                <TextBlock Text="{StaticResource UiGraphicsCard}" FontSize="12" Foreground="{StaticResource SubtleTextBrush}" />
+                                <TextBlock x:Name="GpuNameText" Text="{StaticResource UiDetecting}" FontWeight="SemiBold" TextWrapping="Wrap" />
                                 <Border x:Name="GpuChip" HorizontalAlignment="Left" CornerRadius="4" Padding="8,2,8,3" Background="#ECEEF1">
                                     <TextBlock x:Name="GpuGenText" FontSize="12" FontWeight="SemiBold" Text="…" />
                                 </Border>
@@ -96,7 +96,7 @@
                         <!-- A newer driver from the card's maker (looked up at most once a day; never downloaded) -->
                         <StackPanel x:Name="DriverPanel" Spacing="4" Visibility="Collapsed">
                             <TextBlock x:Name="DriverText" FontSize="12" TextWrapping="Wrap" />
-                            <HyperlinkButton x:Name="DriverNotesButton" Content="Release notes" Padding="0" FontSize="12"
+                            <HyperlinkButton x:Name="DriverNotesButton" Content="{StaticResource UiReleaseNotes}" Padding="0" FontSize="12"
                                              Click="DriverNotes_Click" AutomationProperties.Name="Driver release notes" />
                         </StackPanel>
                     </StackPanel>
